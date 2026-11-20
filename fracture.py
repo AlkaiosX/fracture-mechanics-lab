@@ -66,7 +66,18 @@ def simulate(law):
     ordering = np.lexsort((coords[:, 0], coords[:, 1]))
     def snapshot():
         return d.dat.data_ro[ordering].reshape(NY + 1, NX + 1).copy()
+    # Boundary nodal residuals are support forces per unit thickness. Sum the
+    # upper half of the perimeter, including the top corners once. Split the
+    # two mid-height boundary nodes equally between the upper and lower halves.
+    nodes = np.asarray(bc.nodes)
+    side = coords[nodes, 1] - HEIGHT / 2
+    weights = np.where(np.isclose(side, 0.), .5, (side > 0.).astype(float))
+    residual_u = MU * g * fd.inner(fd.grad(u), fd.grad(test)) * fd.dx
+    left = np.isclose(coords[:, 0], 0.)
+    top_left = left & np.isclose(coords[:, 1], HEIGHT)
+    bottom_left = left & np.isclose(coords[:, 1], 0.)
     fields = [snapshot()]
+    response = [(0., 0.)]  # Unloaded initial slit before applying the boundary field.
     for position in np.linspace(SEED, 2.15, 17):
         centre.assign(position)
         for iteration in range(250):
@@ -80,9 +91,19 @@ def simulate(law):
         field = snapshot()
         if not np.isfinite(field).all() or np.min(field-fields[-1]) < -1e-8 or field.max() > 1+1e-8:
             raise RuntimeError("Invalid damage field")
+        # Re-equilibrate displacement with the accepted damage before measuring
+        # reaction and the relative out-of-plane displacement at the slit end.
+        mechanics.solve()
+        reaction = fd.assemble(residual_u).dat.data_ro[nodes]
+        upper_force = float(weights @ reaction)
+        opening = float(u.dat.data_ro[top_left].item() - u.dat.data_ro[bottom_left].item())
+        if (not np.isfinite([upper_force, opening]).all()
+                or abs(reaction.sum()) > 1e-8 * max(1., abs(upper_force))):
+            raise RuntimeError("Nonfinite response or unbalanced boundary reactions")
+        response.append((opening, upper_force))
         fields.append(field)
         lower.assign(d)
-    return np.asarray(fields)
+    return np.asarray(fields), np.asarray(response)
 
 
 def front(field):
@@ -96,23 +117,44 @@ def render(histories):
     import matplotlib.pyplot as plt
     from matplotlib.animation import FuncAnimation, PillowWriter
 
-    fig, axes = plt.subplots(2, 1, figsize=(6.3, 5.5), layout="constrained")
+    fig = plt.figure(figsize=(10, 5.2), layout="constrained")
+    grid = fig.add_gridspec(2, 2, width_ratios=(1.45, 1))
+    axes = [fig.add_subplot(grid[i, 0]) for i in range(2)]
+    chart = fig.add_subplot(grid[:, 1])
+    chart.set(title="Force–displacement response",
+              xlabel="Relative displacement at left corners",
+              ylabel="Upper boundary reaction / thickness")
+    chart.grid(alpha=.2)
+    curves, markers = [], []
     images, titles = [], []
-    for ax, (law, fields) in zip(axes, histories.items()):
+    for ax, (law, (fields, response)), color, marker in zip(
+            axes, histories.items(), ("#146578", "#a54627"), ("o", "s")):
+        # The first load is applied in one jump. Connect only solved loaded
+        # states, since the intermediate path to that first load is unknown.
+        curve, = chart.plot([], [], lw=2, color=color, label=law)
+        point, = chart.plot([], [], marker=marker, color=color, markersize=6)
+        chart.update_datalim(response)
+        curves.append(curve)
+        markers.append(point)
         image = ax.imshow(fields[0], origin="lower", extent=(-LENGTH/(2*NX),
                           LENGTH+LENGTH/(2*NX), -HEIGHT/(2*NY), HEIGHT+HEIGHT/(2*NY)),
                           cmap="magma", vmin=0, vmax=1, interpolation="nearest")
         ax.set(xlim=(0,LENGTH), ylim=(0,HEIGHT), ylabel="y")
         images.append(image)
         titles.append(ax.set_title(law, loc="left"))
+    chart.autoscale_view()
+    chart.legend(frameon=False)
     axes[-1].set_xlabel("x")
     fig.colorbar(images[0], ax=axes, label="Damage", shrink=.75)
     def draw(i):
-        for (law, fields), image, title in zip(histories.items(), images, titles):
+        for (law, (fields, response)), image, title, curve, point in zip(
+                histories.items(), images, titles, curves, markers):
+            curve.set_data(response[1:i+1, 0], response[1:i+1, 1])
+            point.set_data([response[i, 0]], [response[i, 1]])
             image.set_data(fields[i])
             title.set_text(f"{law}   |   {'Initial slit' if i == 0 else f'Load step {i:02d}'}"
                            f"   |   Front x = {front(fields[i]):.2f}")
-    frames = list(range(len(next(iter(histories.values())))))
+    frames = list(range(len(next(iter(histories.values()))[0])))
     anim = FuncAnimation(fig, draw, frames=frames + [frames[-1]] * 4)
     anim.save(Path(__file__).parent / "figures" / "fracture.gif", writer=PillowWriter(fps=4))
     plt.close(fig)
@@ -122,7 +164,7 @@ if __name__ == "__main__":
     histories = {}
     for law in ("AT1", "AT2"):
         histories[law] = simulate(law)
-        tips = [front(field) for field in histories[law]]
+        tips = [front(field) for field in histories[law][0]]
         print(law, "front positions:", np.round(tips, 3), flush=True)
         if tips[-1] - tips[0] < 2 * ELL:
             raise RuntimeError(f"{law} crack did not advance appreciably.")

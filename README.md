@@ -7,13 +7,20 @@ constants are illustrative.
 
 ## A crack advancing in anti-plane shear
 
-![AT1 and AT2 simulated crack growth in a strip under a moving shear load](figures/fracture.gif)
+![AT1 and AT2 simulated crack growth in a strip and synchronised force–displacement curves under a moving shear load](figures/fracture.gif)
 
 The strip starts with a short slit in its left edge. Its displacement points
 out of the plane of the image. A shear load applied at the outer boundary moves
 to the right. Bright pixels mark material that has lost most of its shear
 stiffness. The front coordinate above each panel is read from the connected
 region with damage of at least 0.8 along the centreline.
+
+The markers on the right track each frame. Displacement is the difference
+in out-of-plane motion between the upper-left and lower-left corners. Force is
+the total out-of-plane reaction on the upper half of the outer boundary, per
+unit thickness. Both axes use the model’s normalised units. The origin is the
+unloaded slit. The first applied load is a finite step, so lines connect only
+the subsequent computed states.
 
 [fracture.py](fracture.py) compares AT1 and AT2 under the same boundary
 displacement. AT1 pays a fracture energy proportional to local damage and
