@@ -121,9 +121,9 @@ def render(histories):
     grid = fig.add_gridspec(2, 2, width_ratios=(1.45, 1))
     axes = [fig.add_subplot(grid[i, 0]) for i in range(2)]
     chart = fig.add_subplot(grid[:, 1])
-    chart.set(title="Force–displacement response",
+    chart.set(title="Reaction force vs displacement",
               xlabel="Relative displacement at left corners",
-              ylabel="Upper boundary reaction / thickness")
+              ylabel="Upper-half reaction force / thickness")
     chart.grid(alpha=.2)
     curves, markers = [], []
     images, titles = [], []
