@@ -1,4 +1,4 @@
-# Fracture and foam
+# Fracture Mechanics Lab
 
 Compare a shear-driven crack, a fluid-driven crack and a foam block under
 compression. The animations connect each loading history to the deformation.
@@ -36,28 +36,39 @@ accepted field. The animation plays successive quasistatic states.
 
 ## Hydraulic fracture under constant-rate injection
 
-![Opening and propagation of a fluid-filled slit, with net pressure and half-length plotted against injected volume](figures/hydraulic_fracture.gif)
+![Pore pressure and phase-field damage during injection, beside the inlet pressure and crack half-length histories](figures/hydraulic_fracture.gif)
 
-Fluid enters the centre of an existing slit at a constant rate. At first the
-tips stay fixed and pressure rises as the faces open. Once the stress intensity
-reaches the fracture toughness, both tips advance. The longer crack is more
-compliant, so continued injection sustains growth at a falling net pressure.
-The dotted lines mark the onset of propagation. The upper panel uses mm along
-the crack and µm vertically to make the opening visible.
+Fluid enters a short horizontal flaw at the centre of an 8 × 4 mm saturated
+panel. The pressure map shows where the fluid pressurises the solid. The
+damage map shows where the solid loses stiffness. The two curves track the
+pressure at the injection point and the extent of the connected crack along
+the midline. The white cross marks the inlet. Pressure is a change from the initial
+saturated state. Blue lobes indicate local pressure decreases as the solid
+deforms. Both colour scales stay fixed throughout the animation.
 
-[hydraulic_fracture.py](hydraulic_fracture.py) evaluates an analytical
-sharp-crack solution in the toughness-dominated KGD limit. It assumes plane
-strain in an infinite elastic solid, incompressible fluid, zero leak-off and
-negligible viscous losses. Net pressure is the fluid pressure above the
-far-field compressive stress normal to the slit. The rate and volume include
-both wings per unit out-of-plane depth.
+In the default run the inlet pressure peaks at 1.040 MPa at 0.25 s and
+falls to 0.440 MPa at 1.80 s while the measured half-length grows from
+0.75 to 3.00 mm.
 
-For half-length $a$, net pressure $p$ and plane-strain modulus
-$E'=E/(1-\nu^2)$, the elliptical aperture stores a volume per unit depth of
-$2\pi p a^2/E'$. During propagation, $p\sqrt{\pi a}=K_{Ic}$. The script checks
-the area under every displayed profile against the injected volume. A related
-numerical benchmark describes the same propagation limit.
-[GEOS toughness-dominated KGD benchmark](https://geosx-geosx.readthedocs-hosted.com/en/latest/docs/sphinx/advancedExamples/validationStudies/hydraulicFracture/kgdToughnessDominated/Example.html)
+[hydraulic_fracture.py](hydraulic_fracture.py) solves plane-strain Biot
+poroelasticity in Firedrake, coupled to a hybrid AT2 phase field. Injection
+changes pore pressure, pressure deforms the skeleton, and tensile strain drives
+damage. Damaged regions carry less effective stress and conduct fluid more
+readily. Mobility increases with the fourth power of damage. This scalar
+mobility represents preferential flow in a diffuse crack zone. The model
+does not resolve a sharp fluid front or flow between individual crack faces.
+
+At each time step the solver alternates between displacement–pressure
+equilibrium and a damage update bounded by the last accepted state. The
+exterior is traction-free and sealed. Reflection across the two symmetry
+planes reconstructs the full panel. The code checks that injected fluid equals
+the change in fluid content from pressure storage and skeleton dilation.
+Crack half-length is measured from the inlet to the last connected midline
+node with damage of at least 0.8, so the diagnostic advances in grid increments.
+
+The geometry and parameters are illustrative. For the research context of
+injecting fluid into pre-fractured poroelastic rock, see
+[Ni et al. (2020)](https://doi.org/10.1007/s10596-020-09955-4).
 
 ## Compressing a 2D foam block
 
@@ -97,12 +108,11 @@ From the repository root, run the examples in serial:
 
 ```sh
 OMP_NUM_THREADS=1 python fracture.py
-python hydraulic_fracture.py
+OMP_NUM_THREADS=1 python hydraulic_fracture.py
 python foam_2d.py
 python foam.py
 ```
 
-Each script regenerates its figure in `figures/`. The hydraulic example uses
-NumPy, Matplotlib and Pillow. The single-point foam example only needs
+Each script regenerates its figure in `figures/`. The single-point foam example only needs
 NumPy and Matplotlib. The constants at the top of each script control the
 geometry, material or loading.
