@@ -32,13 +32,16 @@ calculation. Their playback speed has no physical time scale.
 
 ## Compressing a 2D foam block
 
+![Plastic compaction across the deformed foam block and the measured upper-platen reaction versus displacement](figures/foam_2d.gif)
+
 [foam_2d.py](foam_2d.py) compresses a 12 × 10 mm block between frictionless
 platens with free sides. The top moves down by 0.35 mm. A diagonal band has a
-lower initial yield strength, so plastic compaction develops there first. Running the script writes
-`figures/foam_2d.gif`. It shows the **actual deformed outline** and colours each triangle by its
-permanent volume loss at small strain. The right panel sums the vertical nodal
+lower initial yield strength, so plastic compaction develops there first. The animation
+shows the actual deformed outline and colours each triangle by its plastic
+volume compaction at small strain. The right panel sums the vertical nodal
 reactions at the upper platen and plots their compressive magnitude against
-platen travel. Force is reported in newtons for a 1 mm out-of-plane thickness.
+platen travel. With a 1 mm out-of-plane thickness, the reaction reaches
+6.133 N at 0.35 mm. The two platen reactions balance at all 29 states.
 
 The example uses linear triangles in plane strain, an associated elliptical
 yield surface and linear isotropic hardening. Its illustrative ellipse has

@@ -78,6 +78,12 @@ def compress(nx=24, ny=20):
     k = np.zeros(len(cells))
     frames = []
     for travel in np.linspace(0, STROKE, 29):
+        # Lift the platen increment through the block. The uniform elastic
+        # solution is a good predictor and avoids a spurious top-row strain.
+        previous_travel = frames[-1][0] if frames else 0.
+        axial_increment = (travel - previous_travel) / HEIGHT
+        u[1::2] -= axial_increment * nodes[:, 1]
+        u[::2] += NU / (1 - NU) * axial_increment * nodes[:, 0]
         u[top] = -travel
         for iteration in range(30):
             strain = np.einsum("eij,ej->ei", B, u[dofs])
