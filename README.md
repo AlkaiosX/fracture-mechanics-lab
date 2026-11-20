@@ -6,55 +6,53 @@ All dimensions and material constants are illustrative.
 
 ## A crack advancing in anti-plane shear
 
-![AT1 and AT2 simulated crack growth in a strip and synchronised reaction force–displacement curves under a moving shear load](figures/fracture.gif)
+![AT1 and AT2 damage maps synchronised with grip reactions, alongside homogeneous shear stress–strain curves](figures/fracture.gif)
 
-The strip starts with a short slit in its left edge. Its displacement points
-out of the plane of the image. A shear load applied at the outer boundary moves
-to the right. Bright pixels mark material that has lost most of its shear
-stiffness. The front coordinate above each panel is read from the connected
-region with damage of at least 0.8 along the centreline.
+Two grips at the left end of a slit strip move out of the image plane in
+opposite directions. Their relative displacement increases from zero. The
+upper-right plot shows the reaction at the upper grip per unit thickness.
+Filled markers follow the current load step. Open markers identify the highest
+sampled reaction. All axes use normalised units.
 
-The markers on the right track each frame. Displacement is the difference
-in out-of-plane motion between the upper-left and lower-left corners. Reaction force is
-the total out-of-plane reaction on the upper half of the outer boundary, per
-unit thickness. Both axes use the model’s normalised units. The origin is the
-unloaded slit. The first applied load is a finite step, so lines connect only
-the subsequent computed states.
+On the left, bright pixels show damage spreading along a weaker mid-plane.
+The front coordinate follows the connected region with damage of at least 0.8
+on that line. The specimen can carry an almost constant force as the crack
+advances. When the remaining ligament separates, the reaction drops sharply.
+The nonzero residual stiffness leaves a small force after separation.
 
-[fracture.py](fracture.py) compares AT1 and AT2 under the same boundary
-displacement. AT1 pays a fracture energy proportional to local damage and
-has a finite onset threshold in homogeneous material. AT2 uses a quadratic
-local cost and develops a diffuse damage tail. Both include a damage-gradient
-penalty. At each load step Firedrake alternates between displacement equilibrium
-and a bounded damage solve. The previous step supplies the lower bound so the
-crack cannot heal. Animation frames are successive load steps in a quasistatic
-calculation. Their playback speed has no physical time scale.
+The **lower-right stress–strain curves** show what each fracture law predicts
+in a separate, homogeneous material under steadily increasing shear. AT1
+remains linear elastic up to a finite threshold and then softens. AT2 has the
+same elastic tangent at zero strain and begins damaging at any positive strain.
+Its stress rises smoothly to a peak and then falls. These analytical reference
+curves use the toughness at the centre of the seam.
+
+[fracture.py](fracture.py) uses displacement antisymmetry to solve half the
+strip and reflect the damage map. The pre-cut faces are traction-free. Fracture
+energy rises smoothly away from the seam towards four times its centre value
+to represent tougher loading arms. At each step Firedrake alternates between
+displacement equilibrium and a damage solve bounded below by the last
+accepted field. The animation plays successive quasistatic states.
 
 ## Compressing a 2D foam block
 
-![Foam damage, axial stress versus strain at a marked point, and platen reaction versus displacement through the peak and softening branch](figures/foam_2d.gif)
+![Plastic compaction across the deformed foam block and the measured upper-platen reaction versus displacement](figures/foam_2d.gif)
 
-A 12 × 10 mm foam block is compressed between frictionless platens. A weaker
-diagonal band yields first. The ring marks one triangle in the band. The
-middle panel follows its axial stress and strain. The right panel sums the
-vertical reaction at the upper platen for a 1 mm out-of-plane thickness.
-The coloured dots show the same load step in both plots.
+[foam_2d.py](foam_2d.py) compresses a 12 × 10 mm block between frictionless
+platens with free sides. The top moves down by 0.35 mm. A diagonal band has a
+lower initial yield strength, so plastic compaction develops there first. The animation
+shows the actual deformed outline and colours each triangle by its plastic
+volume compaction at small strain. The right panel sums the vertical nodal
+reactions at the upper platen and plots their compressive magnitude against
+platen travel. With a 1 mm out-of-plane thickness, the reaction reaches
+6.133 N at 0.35 mm. The two platen reactions balance at all 29 states.
 
-The initial response is linear elastic. As yielding spreads, the force rises
-more slowly. Accumulated plastic strain then drives stiffness loss. In this
-example the measured platen reaction peaks at 4.334 N at 0.1375 mm and falls
-to 3.429 N at 0.350 mm. At the ring, axial stress also falls after its local
-peak as compression continues.
-
-[foam_2d.py](foam_2d.py) uses small-strain plane-strain triangles and an
-associated elliptical crushable-foam yield surface with linear isotropic
-hardening in effective stress. A separate illustrative damage law reduces
-the stress carried by the foam. It uses accumulated equivalent plastic strain
-averaged over neighbouring elements with a Gaussian kernel (2 mm standard
-deviation). Damage enters the equilibrium equations at each load step.
-The map shows the fraction of stiffness lost. The choice of damage law and
-parameters illustrates softening in a continuum and has no experimental
-calibration.
+The example uses linear triangles in plane strain, an associated elliptical
+yield surface and linear isotropic hardening. Its illustrative ellipse has
+equivalent stress squared equal to twice Young’s modulus times the elastic
+energy density. This fixes the shape of the yield ellipse and makes the local
+stress correction radial. The block represents a foam continuum. Individual
+cell walls and high-strain densification are outside the example's scope.
 
 ## Hydrostatic loading and unloading at one point
 
