@@ -1,7 +1,7 @@
 # Fracture and foam
 
-Follow a crack as it advances across a strip, or compress a foam block between
-sliding platens. Both examples track the boundary reaction as the specimen deforms.
+Compare a shear-driven crack, a fluid-driven crack and a foam block under
+compression. The animations connect each loading history to the deformation.
 All dimensions and material constants are illustrative.
 
 ## A crack advancing in anti-plane shear
@@ -33,6 +33,31 @@ energy rises smoothly away from the seam towards four times its centre value
 to represent tougher loading arms. At each step Firedrake alternates between
 displacement equilibrium and a damage solve bounded below by the last
 accepted field. The animation plays successive quasistatic states.
+
+## Hydraulic fracture under constant-rate injection
+
+![Opening and propagation of a fluid-filled slit, with net pressure and half-length plotted against injected volume](figures/hydraulic_fracture.gif)
+
+Fluid enters the centre of an existing slit at a constant rate. At first the
+tips stay fixed and pressure rises as the faces open. Once the stress intensity
+reaches the fracture toughness, both tips advance. The longer crack is more
+compliant, so continued injection sustains growth at a falling net pressure.
+The dotted lines mark the onset of propagation. The upper panel uses mm along
+the crack and µm vertically to make the opening visible.
+
+[hydraulic_fracture.py](hydraulic_fracture.py) evaluates an analytical
+sharp-crack solution in the toughness-dominated KGD limit. It assumes plane
+strain in an infinite elastic solid, incompressible fluid, zero leak-off and
+negligible viscous losses. Net pressure is the fluid pressure above the
+far-field compressive stress normal to the slit. The rate and volume include
+both wings per unit out-of-plane depth.
+
+For half-length $a$, net pressure $p$ and plane-strain modulus
+$E'=E/(1-\nu^2)$, the elliptical aperture stores a volume per unit depth of
+$2\pi p a^2/E'$. During propagation, $p\sqrt{\pi a}=K_{Ic}$. The script checks
+the area under every displayed profile against the injected volume. A related
+numerical benchmark describes the same propagation limit.
+[GEOS toughness-dominated KGD benchmark](https://geosx-geosx.readthedocs-hosted.com/en/latest/docs/sphinx/advancedExamples/validationStudies/hydraulicFracture/kgdToughnessDominated/Example.html)
 
 ## Compressing a 2D foam block
 
@@ -72,10 +97,12 @@ From the repository root, run the examples in serial:
 
 ```sh
 OMP_NUM_THREADS=1 python fracture.py
+python hydraulic_fracture.py
 python foam_2d.py
 python foam.py
 ```
 
-Each script regenerates its figure in `figures/`. The single-point example only needs
+Each script regenerates its figure in `figures/`. The hydraulic example uses
+NumPy, Matplotlib and Pillow. The single-point foam example only needs
 NumPy and Matplotlib. The constants at the top of each script control the
 geometry, material or loading.
