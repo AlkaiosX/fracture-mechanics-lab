@@ -32,23 +32,29 @@ calculation. Their playback speed has no physical time scale.
 
 ## Compressing a 2D foam block
 
-![Plastic compaction across the deformed foam block and the measured upper-platen reaction versus displacement](figures/foam_2d.gif)
+![Foam damage, axial stress versus strain at a marked point, and platen reaction versus displacement through the peak and softening branch](figures/foam_2d.gif)
 
-[foam_2d.py](foam_2d.py) compresses a 12 × 10 mm block between frictionless
-platens with free sides. The top moves down by 0.35 mm. A diagonal band has a
-lower initial yield strength, so plastic compaction develops there first. The animation
-shows the actual deformed outline and colours each triangle by its plastic
-volume compaction at small strain. The right panel sums the vertical nodal
-reactions at the upper platen and plots their compressive magnitude against
-platen travel. With a 1 mm out-of-plane thickness, the reaction reaches
-6.133 N at 0.35 mm. The two platen reactions balance at all 29 states.
+A 12 × 10 mm foam block is compressed between frictionless platens. A weaker
+diagonal band yields first. The ring marks one triangle in the band. The
+middle panel follows its axial stress and strain. The right panel sums the
+vertical reaction at the upper platen for a 1 mm out-of-plane thickness.
+The coloured dots show the same load step in both plots.
 
-The example uses linear triangles in plane strain, an associated elliptical
-yield surface and linear isotropic hardening. Its illustrative ellipse has
-equivalent stress squared equal to twice Young’s modulus times the elastic
-energy density. This fixes the shape of the yield ellipse and makes the local
-stress correction radial. The block represents a foam continuum. Individual
-cell walls and high-strain densification are outside the example's scope.
+The initial response is linear elastic. As yielding spreads, the force rises
+more slowly. Accumulated plastic strain then drives stiffness loss. In this
+example the measured platen reaction peaks at 4.334 N at 0.1375 mm and falls
+to 3.429 N at 0.350 mm. At the ring, axial stress also falls after its local
+peak as compression continues.
+
+[foam_2d.py](foam_2d.py) uses small-strain plane-strain triangles and an
+associated elliptical crushable-foam yield surface with linear isotropic
+hardening in effective stress. A separate illustrative damage law reduces
+the stress carried by the foam. It uses accumulated equivalent plastic strain
+averaged over neighbouring elements with a Gaussian kernel (2 mm standard
+deviation). Damage enters the equilibrium equations at each load step.
+The map shows the fraction of stiffness lost. The choice of damage law and
+parameters illustrates softening in a continuum and has no experimental
+calibration.
 
 ## Hydrostatic loading and unloading at one point
 
