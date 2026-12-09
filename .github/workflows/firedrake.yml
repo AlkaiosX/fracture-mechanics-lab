@@ -23,32 +23,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      # Official release image documented at firedrakeproject.org/install.html.
-      # Resolve the mutable tag once; execute and archive the resulting digest.
-      FIREDRAKE_IMAGE: firedrakeproject/firedrake-vanilla-default:latest
+      # Image used in the successful PR #1 smoke job. See docs/environment.md.
+      FIREDRAKE_IMAGE: firedrakeproject/firedrake-vanilla-default@sha256:b3f8026897fe982b345227e36085b89430f98b389fdd1152a4d24619aa598744
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Resolve the official Firedrake image
+      - name: Pull and record the pinned Firedrake image
         shell: bash
         run: |
           mkdir -p artifacts
           docker pull "$FIREDRAKE_IMAGE"
           docker image inspect "$FIREDRAKE_IMAGE" > artifacts/firedrake-image.json
-          image_ref=$(docker image inspect --format '{{index .RepoDigests 0}}' "$FIREDRAKE_IMAGE")
-          test -n "$image_ref"
-          printf '%s\n' "$image_ref" > artifacts/firedrake-image-digest.txt
+          printf '%s\n' "$FIREDRAKE_IMAGE" > artifacts/firedrake-image-digest.txt
       - name: Solve the shear and poroelastic smoke cases
         shell: bash
         run: |
-          image_ref=$(cat artifacts/firedrake-image-digest.txt)
           docker run --rm --user 0:0 --entrypoint /bin/bash \
             --mount "type=bind,source=$GITHUB_WORKSPACE,target=/work" \
             --workdir /work \
             --env OMP_NUM_THREADS=1 --env OPENBLAS_NUM_THREADS=1 \
             --env MPLBACKEND=Agg \
-            "$image_ref" -e -o pipefail -c '
+            "$FIREDRAKE_IMAGE" -e -o pipefail -c '
               git config --global --add safe.directory /work
               python3 -m pip freeze > artifacts/firedrake-environment.txt
               python3 tests/firedrake_smoke.py --output artifacts/firedrake

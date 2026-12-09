@@ -55,11 +55,18 @@ OMP_NUM_THREADS=1 python fracture.py --quick --no-render --output results/fractu
 OMP_NUM_THREADS=1 python hydraulic_fracture.py --quick --no-render --output results/hydraulic_quick
 ```
 
-The revision environment did not contain Firedrake. The version table above
-therefore applies to the lightweight examples, and does not specify a tested
-Firedrake/PETSc/MUMPS combination. A successful Firedrake run should be recorded
-with the exact code commit, Firedrake and PETSc versions, MUMPS availability,
-platform, command and numerical outputs before a reference result is updated.
+The Firedrake CI job for PR #1 ran both small coupled examples using the
+official Linux image below. The local workflow pins that digest so a repeat
+uses the same image even if the release tag moves. To reproduce the job on
+a Linux x86-64 Docker runner, use the pull and run commands in the
+[workflow](../.github/workflows/firedrake.yml). The job runs
+`tests/firedrake_smoke.py` and archives the installed Python packages,
+image inspection, numerical files and solver summary.
+[Original job and log](https://github.com/AlkaiosX/fracture-mechanics-lab/actions/runs/48422962242/job/148728901920)
+
+```text
+firedrakeproject/firedrake-vanilla-default@sha256:b3f8026897fe982b345227e36085b89430f98b389fdd1152a4d24619aa598744
+```
 
 ## Capturing a reproducible run
 
@@ -74,16 +81,19 @@ configuration, so a `--quick` run can be distinguished from the defaults.
 | `foam_2d.py`: `fields.npz` | Platen travel, force, deformed nodal coordinates, plastic volume compaction and cell connectivity |
 | `fracture.py`: `at1_response.csv`, `at2_response.csv` | Accepted relative grip displacement, reaction and connected crack-front location for each law |
 | `fracture.py`: `at1_diagnostics.csv`, `at2_diagnostics.csv` | Iteration and residual checks, energies, work and reaction balance |
-| `fracture.py`: `fields.npz` | AT1/AT2 damage fields and their accepted displacement histories |
+| `fracture.py`: `fields.npz` | Dimensionless nodal coordinates `x` and `y`, AT1/AT2 damage fields and each law's displacement history |
 | `hydraulic_fracture.py`: `response.csv` | Accepted time, inlet pressure, crack half-length, injected and stored fluid, balance error, maximum displacement, Biot-weighted skeleton dilation and pressure storage |
 | `hydraulic_fracture.py`: `diagnostics.csv` | Accepted-step convergence, iteration counts, energy components and fluid-balance diagnostics |
-| `hydraulic_fracture.py`: `fields.npz` | Damage and pressure fields, accepted times and maximum displacement |
+| `hydraulic_fracture.py`: `fields.npz` | Quarter-panel node coordinates `x_mm` and `y_mm`, damage, pressure, accepted times and maximum displacement |
 
 These names are relative to the selected output directory; for example,
 `--output results/foam_2d` writes `results/foam_2d/response.csv`.
-Run metadata also includes Git state, diagnostics and hashes of source files
-and exported outputs so that numerical files can be checked against their
-recorded provenance.
+Run metadata also includes Git state, diagnostics and SHA-256 hashes of the
+source files, CSVs and NPZ archive. A source archive retains its file hashes even inside
+another Git checkout. For packages installed directly from version control,
+the manifest includes the revision when the installer records it. When loaded,
+PETSc reports its version, scalar and index types, and MUMPS availability.
+MPI reports the library vendor and version.
 
 The dry phase-field solver can subdivide increments separately for AT1 and
 AT2. Compare the exported displacement coordinates when pairing states;
@@ -91,6 +101,13 @@ matching row indices need not represent the same applied displacement.
 The hydraulic solver likewise records actual accepted times after adaptive
 subdivision. Its energy components are diagnostics; they do not establish a
 total-work identity for the hybrid formulation.
+
+Dry damage arrays have axes `(load state, y, x)`. The seam lies at
+`y = HEIGHT/2` in the reflected strip. The inlet lies at `(0, 0)` in the
+hydraulic quarter panel, where pressure and damage have axes
+`(time state, y_mm, x_mm)`. In both archives the first field is the prescribed
+initial state. The first row of the diagnostics CSV is the first accepted
+increment.
 
 For results intended for a paper or benchmark, retain the following together:
 
@@ -100,9 +117,9 @@ For results intended for a paper or benchmark, retain the following together:
 - CSV histories, field arrays and any solver diagnostics.
 - The comparison criterion and tolerances used to assess the run.
 
-The requested output directory must be new or empty. The scripts reject a
-nonempty directory before starting a solve, and the export helper checks it
-again before writing. This also applies to the default `results/<example>`
-paths. For a repeated run, choose a fresh name, for example
-`--output results/foam_2d_repeat01`. Keeping one run per directory prevents a
-previous figure from being mistaken for a newly exported numerical result.
+Choose a new or empty directory for each run, for example
+`--output results/foam_2d_repeat01`. Each writer reserves its directory
+before publishing. The presence of `metadata.json` marks a completed numerical
+export. Its `output_sha256` entries cover the CSV and NPZ files. Rendering
+follows numerical export and produces a separate figure. If a process stops
+and leaves `.run-pending` without a manifest, use a fresh directory for the retry.

@@ -193,12 +193,12 @@ Run the automated checks from the repository root:
 python -m unittest discover -s tests -v
 ```
 
-The lightweight checks cover material behaviour and the NumPy/SciPy examples.
-Firedrake solver checks require a separate Firedrake environment. An unavailable
-dependency or a skipped test does not constitute a passed solver check.
-See [verification status and acceptance criteria](docs/verification.md) for
-the distinction between software checks, numerical verification and physical
-validation.
+The lightweight checks cover material behaviour, the NumPy/SciPy examples
+and alignment of exported fields with their coordinates and loading history.
+The separate Firedrake job runs short coupled solves in a pinned container.
+The [verification record](docs/verification.md) gives the measured reactions,
+inlet pressure and fluid balance from the PR #1 run, and the remaining work
+for quantitative crack-growth predictions.
 
 ## Models, references and citation
 

@@ -75,12 +75,17 @@ def check_shear(output):
     )
     summary = {}
     with np.load(output / "fields.npz", allow_pickle=False) as fields:
+        params = metadata["parameters"]
+        np.testing.assert_allclose(fields["x"], np.linspace(0, params["length"], params["nx"] + 1))
+        np.testing.assert_allclose(fields["y"], np.linspace(0, params["height"], params["ny"] + 1))
         for law in ("AT1", "AT2"):
             name = law.lower()
             response = table(output / (name + "_response.csv"))
             records = table(output / (name + "_diagnostics.csv"))
             check_residuals(records, metadata["diagnostics"][law])
             damage = fields[name + "_damage"]
+            require(damage.shape[1:] == (len(fields["y"]), len(fields["x"])),
+                    "Shear damage snapshots must match the reflected strip coordinates")
             check_damage(damage)
             require(len(damage) == len(response), "Shear field and response histories are misaligned")
             np.testing.assert_allclose(fields[name + "_displacement"], response["displacement"])
@@ -121,8 +126,13 @@ def check_poroelasticity(output):
     require(np.max(np.abs(response["skeleton_dilation_mm2"][1:])) > 1e-12,
             "The fluid balance must include a nonzero Biot dilation contribution")
     with np.load(output / "fields.npz", allow_pickle=False) as fields:
+        params = metadata["parameters"]
+        np.testing.assert_allclose(fields["x_mm"], np.linspace(0, params["quarter_width_mm"], params["nx"] + 1))
+        np.testing.assert_allclose(fields["y_mm"], np.linspace(0, params["quarter_height_mm"], params["ny"] + 1))
         check_damage(fields["damage"])
         pressure = fields["pressure"]
+        require(pressure.shape[1:] == (len(fields["y_mm"]), len(fields["x_mm"])),
+                "Pressure snapshots must match the quarter-panel coordinates")
         require(np.isfinite(pressure).all(), "Pressure fields must be finite")
         require(np.max(pressure[-1]) > 1e-12,
                 "Nonzero injection must produce a nonzero pressure field")
