@@ -1,8 +1,22 @@
 # Fracture Mechanics Lab
 
-Compare a shear-driven crack, a fluid-driven crack and a foam block under
-compression. The animations connect each loading history to the deformation.
-All dimensions and material constants are illustrative.
+Python examples of brittle fracture, fluid–solid coupling and irreversible
+foam compaction. Implementations use Firedrake and NumPy/SciPy, with animations
+that connect field evolution to force, pressure and deformation histories.
+
+The geometries and material constants are illustrative. These examples support
+learning and method comparison; application to vertebral fracture requires
+separate calibration and validation.
+
+| Example | Model and loading | Implementation | Scope |
+|---|---|---|---|
+| [fracture.py](fracture.py) | AT1/AT2 fracture in anti-plane shear (mode III) | Firedrake, scalar displacement and bounded damage | Crack growth along a weaker seam |
+| [hydraulic_fracture.py](hydraulic_fracture.py) | Plane-strain Biot poroelasticity with hybrid AT2 damage | Firedrake, coupled displacement–pressure and bounded damage | Injection into a diffuse conductive flaw |
+| [foam_2d.py](foam_2d.py) | Plane-strain compression with pressure-sensitive plasticity | NumPy/SciPy finite elements | Small-strain compaction with isotropic hardening |
+| [foam.py](foam.py) | Hydrostatic loading and unloading | NumPy material-point update | Permanent volumetric compaction |
+
+[Run the examples](#run-locally) · [Environment](docs/environment.md) ·
+[Verification](docs/verification.md) · [Research roadmap](docs/roadmap.md)
 
 ## A crack advancing in anti-plane shear
 
@@ -34,6 +48,11 @@ to represent tougher loading arms. At each step Firedrake alternates between
 displacement equilibrium and a damage solve bounded below by the last
 accepted field. The animation plays successive quasistatic states.
 
+The material seam width, `SEAM_WIDTH`, is independent of the regularisation
+length `ELL`. Hold the seam width fixed when studying mesh or length-scale
+sensitivity. The seam and symmetry favour a prescribed crack direction, so
+this example is not evidence of arbitrary crack-path prediction in a vertebra.
+
 ## Hydraulic fracture under constant-rate injection
 
 ![Pore pressure and phase-field damage during injection, beside the inlet pressure and crack half-length histories](figures/hydraulic_fracture.gif)
@@ -46,9 +65,9 @@ the midline. The white cross marks the inlet. Pressure is a change from the init
 saturated state. Blue lobes indicate local pressure decreases as the solid
 deforms. Both colour scales stay fixed throughout the animation.
 
-In the default run the inlet pressure peaks at 1.040 MPa at 0.25 s and
-falls to 0.440 MPa at 1.80 s while the measured half-length grows from
-0.75 to 3.00 mm.
+The committed reference animation shows an inlet-pressure peak followed by a
+decrease as the measured crack half-length grows. Use the exported histories
+from a new run to report numerical values for that run.
 
 [hydraulic_fracture.py](hydraulic_fracture.py) solves plane-strain Biot
 poroelasticity in Firedrake, coupled to a hybrid AT2 phase field. Injection
@@ -57,6 +76,13 @@ damage. Damaged regions carry less effective stress and conduct fluid more
 readily. Mobility increases with the fourth power of damage. This scalar
 mobility represents preferential flow in a diffuse crack zone. The model
 does not resolve a sharp fluid front or flow between individual crack faces.
+
+Fluid storage is the bulk Biot expression, `STORAGE*p + BIOT*div(u)`.
+There is no additional crack-aperture storage term, and the scalar mobility
+does not implement a crack-opening-dependent lubrication law. Positive
+principal strains drive damage while the full effective elastic stress is
+degraded. This hybrid choice needs separate scrutiny for compression, contact
+or energy-based interpretation.
 
 At each time step the solver alternates between displacement–pressure
 equilibrium and a damage update bounded by the last accepted state. The
@@ -80,8 +106,9 @@ lower initial yield strength, so plastic compaction develops there first. The an
 shows the actual deformed outline and colours each triangle by its plastic
 volume compaction at small strain. The right panel sums the vertical nodal
 reactions at the upper platen and plots their compressive magnitude against
-platen travel. With a 1 mm out-of-plane thickness, the reaction reaches
-6.133 N at 0.35 mm. The two platen reactions balance at all 29 states.
+platen travel. Force is reported for a 1 mm out-of-plane thickness. The code
+checks equilibrium and the balance of the two platen reactions before
+accepting each state.
 
 The example uses linear triangles in plane strain, an associated elliptical
 yield surface and linear isotropic hardening. Its illustrative ellipse has
@@ -89,6 +116,12 @@ equivalent stress squared equal to twice Young’s modulus times the elastic
 energy density. This fixes the shape of the yield ellipse and makes the local
 stress correction radial. The block represents a foam continuum. Individual
 cell walls and high-strain densification are outside the example's scope.
+
+The yield surface is symmetric under stress reversal, so its initial uniaxial
+tensile and compressive yield strengths have equal magnitudes. Hardening is
+positive; the model has no damage, crack growth or constitutive softening.
+Its compaction field describes plastic deformation, and the largest sampled
+force is not automatically a failure load.
 
 ## Hydrostatic loading and unloading at one point
 
@@ -103,16 +136,91 @@ law. Shear loading, tension and densification are outside its scope.
 
 ## Run locally
 
-Use a Python environment with Firedrake, NumPy, SciPy, Matplotlib and Pillow.
-From the repository root, run the examples in serial:
+### Foam examples
+
+Create an isolated Python environment and install the lightweight dependencies:
 
 ```sh
-OMP_NUM_THREADS=1 python fracture.py
-OMP_NUM_THREADS=1 python hydraulic_fracture.py
-python foam_2d.py
-python foam.py
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-light.txt
+python foam.py --output results/foam
+python foam_2d.py --output results/foam_2d
 ```
 
-Each script regenerates its figure in `figures/`. The single-point foam example only needs
-NumPy and Matplotlib. The constants at the top of each script control the
-geometry, material or loading.
+### Phase-field examples
+
+Use a working Firedrake environment with real-valued PETSc and MUMPS support;
+see the [environment guide](docs/environment.md). Run in serial from the
+repository root:
+
+```sh
+OMP_NUM_THREADS=1 python fracture.py --output results/fracture
+OMP_NUM_THREADS=1 python hydraulic_fracture.py --output results/hydraulic_fracture
+```
+
+### Short runs and numerical output
+
+Use `--no-render` to save numerical results without making a figure. The three
+spatial examples also accept `--quick` for a reduced smoke run:
+
+```sh
+python foam_2d.py --quick --no-render --output results/foam_2d_quick
+OMP_NUM_THREADS=1 python fracture.py --quick --no-render --output results/fracture_quick
+OMP_NUM_THREADS=1 python hydraulic_fracture.py --quick --no-render --output results/hydraulic_quick
+```
+
+Quick runs check that the computation and output path work. They do not
+establish convergence or reproduce the full animations. Run `python SCRIPT.py
+--help` for each example's options.
+
+Outputs include CSV response histories, a `fields.npz` array archive for the
+spatial examples, and `metadata.json` with the run configuration and execution
+environment. Figures are written to the selected output directory when
+rendering is enabled. The output directory must be new or empty; use a new
+`--output` path for each repeated run. Existing runs are preserved. Keep the
+metadata beside the numerical results when
+comparing runs. The committed files in `figures/` remain reference
+illustrations; a new numerical run does not replace them automatically.
+
+The constants at the top of each script define the default geometry, material
+and loading. The single-point foam example needs only NumPy for its numerical
+update and Matplotlib for its figure.
+
+## Verification
+
+Run the automated checks from the repository root:
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+The lightweight checks cover material behaviour and the NumPy/SciPy examples.
+Firedrake solver checks require a separate Firedrake environment. An unavailable
+dependency or a skipped test does not constitute a passed solver check.
+See [verification status and acceptance criteria](docs/verification.md) for
+the distinction between software checks, numerical verification and physical
+validation.
+
+## Models, references and citation
+
+The fracture examples draw on variational and gradient-damage formulations:
+
+- Bourdin, B., Francfort, G. A. and Marigo, J.-J. (2000).
+  [Numerical experiments in revisited brittle fracture](https://doi.org/10.1016/S0022-5096(99)00028-9).
+- Pham, K., Amor, H., Marigo, J.-J. and Maurini, C. (2011).
+  [Gradient Damage Models and Their Use to Approximate Brittle Fracture](https://doi.org/10.1177/1056789510386852).
+- Biot, M. A. (1941).
+  [General Theory of Three-Dimensional Consolidation](https://doi.org/10.1063/1.1712886),
+  for the underlying linear poroelastic coupling.
+
+These are formulation references, not claims that the illustrative simulations
+reproduce those papers' benchmarks. The particular radial-return foam law is
+specified directly in [foam_2d.py](foam_2d.py); its ellipse is fixed by the
+elastic compliance and is not a calibrated bone constitutive law.
+
+For reuse in research, cite this repository using [CITATION.cff](CITATION.cff)
+and record the commit used, together with the relevant formulation references.
+
+Maintainer configuration is described in the
+[repository settings checklist](docs/repository-settings.md).
