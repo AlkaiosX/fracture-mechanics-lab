@@ -4,9 +4,7 @@ Python examples of brittle fracture, fluid–solid coupling and irreversible
 foam compaction. Implementations use Firedrake and NumPy/SciPy, with animations
 that connect field evolution to force, pressure and deformation histories.
 
-The geometries and material constants are illustrative. These examples support
-learning and method comparison; application to vertebral fracture requires
-separate calibration and validation.
+The geometries and material constants are illustrative. 
 
 | Example | Model and loading | Implementation | Scope |
 |---|---|---|---|
