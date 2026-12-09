@@ -11,15 +11,24 @@ material law.
 |---|---|---|
 | Hydrostatic foam point | Elastic loading, cap hardening and unloading to zero pressure with permanent compaction | Calibration against material data for a named application |
 | 2D foam | Free-degree-of-freedom equilibrium, opposing platen reactions and the analytical pre-yield plane-strain force | Mesh/load-step study and calibration; a different law for tensile–compressive asymmetry or fracture |
-| Dry phase field | Bounded irreversible damage, force balance and independent homogeneous AT1/AT2 reference response | Executed Firedrake regression runs, mesh/load-step convergence and benchmark comparison |
-| Poroelastic phase field | Bounded irreversible damage and global balance of injected fluid against bulk Biot content | Executed Firedrake regression runs, independent poroelastic benchmark, mesh/time-step study and physical validation |
+| Dry phase field | Short AT1 and AT2 CI solves with bounded damage, coupled residual and reaction checks, plus a homogeneous material reference | Full propagation histories, mesh/load-step convergence and independent benchmark comparison |
+| Poroelastic phase field | Short CI solve with global Biot fluid balance and a forced retry compared with two independent half steps | Full propagation history, independent poroelastic benchmark, mesh/time-step study and physical validation |
 
-The lightweight material and solver checks can run with the recorded
-[NumPy/SciPy environment](environment.md). Firedrake was unavailable in the
-environment used to prepare this revision; its finite-element solves have
-not been rerun there. Existing GIFs were already present in the repository.
-They should be treated as reference illustrations until their numerical data
-and generating environment have been archived.
+## Executed Firedrake smoke checks
+
+The PR #1 job checked out `e6aa1d6ebeebc731b906cdb743a77f902cab6ce4`.
+Both dry laws reached relative grip displacement 0.02 in two increments.
+The final reactions per unit thickness were 0.00593712 (AT1) and 0.00534128
+(AT2) in the example's normalised units. Both ended with the midline front at
+0.5625. The hydraulic case reached 0.01 s with inlet pressure 0.104384 MPa
+and maximum fluid-content imbalance of 4.066 × 10⁻²⁰ mm². After one
+deliberately rejected step, the accepted hydraulic damage and pressure matched
+the independent half-step history to the regression tolerances.
+[Job log](https://github.com/AlkaiosX/fracture-mechanics-lab/actions/runs/48422962242/job/148728901920)
+
+These short runs exercise solver execution, equilibrium, conservation and
+rollback. The full crack-growth histories shown in the committed animations
+still need archived data from a matching full run.
 
 ## Executed foam reference run
 
@@ -40,11 +49,23 @@ this example, rather than mesh convergence or experimental validation.
 
 ## Running checks
 
-The 17 lightweight tests passed locally for this revision with the recorded
-Python 3.12 environment. They include the default plastic-block regression,
-material and equilibrium checks, projected-residual conditions, and refusal
-to mix existing run outputs with new data. The separate Firedrake job must
-report its own numerical results; these 17 checks do not execute Firedrake.
+All 17 lightweight tests passed on GitHub at `98917cf`, including the default
+plastic-block regression, material checks and export checks.
+[Lightweight CI run](https://github.com/AlkaiosX/fracture-mechanics-lab/actions/runs/48423999083)
+
+The additional export tests use synthetic accepted histories to exercise the
+same CSV, NPZ and metadata writers as the simulation commands. They check
+coordinate order and field alignment after adaptive subdivision, including
+different displacement histories for the two dry laws. The tests also check
+numerical output integrity after a write failure or two writers targeting the
+same run directory.
+
+On 10 December 2026 the local macOS arm64 checkout passed 25 of the 28
+discovered tests with Python 3.13.3, NumPy 2.4.4 and SciPy 1.17.1. The three
+foam tests that assemble and solve a global finite-element system were left
+for CI. A separate hydrostatic material-point CLI run produced a readable PNG
+and 112 CSV rows, returned to zero pressure on unloading and matched the CSV
+hash in its manifest. The modified branch still needs a native Firedrake run.
 
 ```sh
 python -m unittest discover -s tests -v

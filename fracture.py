@@ -3,8 +3,6 @@ import argparse
 from collections import deque
 from pathlib import Path
 
-import firedrake as fd
-from firedrake.exceptions import ConvergenceError
 import numpy as np
 
 from phase_checks import StepRejected, damage_residual, equilibrium_residual
@@ -42,6 +40,9 @@ def simulate(law, *, nx=NX, ny=NY, steps=STEPS, stroke=STROKE, ell=ELL,
     if any(not np.isfinite(a) or a <= 0 for a in
            (stroke, ell, seam_width, stagger_tolerance, vi_tolerance, equilibrium_tolerance)):
         raise ValueError("Lengths and solver tolerances must be finite and positive")
+    import firedrake as fd
+    from firedrake.exceptions import ConvergenceError
+
     weight, power = {"AT1": (3 / 8, 1), "AT2": (1 / 2, 2)}[law]
     mesh = fd.RectangleMesh(nx, ny // 2, LENGTH, HEIGHT / 2)
     if mesh.comm.size != 1:
@@ -316,9 +317,16 @@ def main(argv=None):
         arrays[key + "_damage"] = fields
         arrays[key + "_displacement"] = response[:, 0]
         checks[law] = diagnostics
+    arrays["x"] = np.linspace(0., LENGTH, parameters["nx"] + 1)
+    arrays["y"] = np.linspace(0., HEIGHT, parameters["ny"] + 1)
     metadata = {**parameters, "length": LENGTH, "height": HEIGHT, "mu": MU,
                 "gc": GC, "residual_stiffness": KAPPA, "seed": SEED,
                 "quick": args.quick, "units": "dimensionless",
+                "nodal_field_axes": ["load_state", "y", "x"],
+                "field_coordinates": "x starts at the slit mouth. y starts at the lower edge "
+                                     "of the reflected strip, with the seam at height/2.",
+                "load_state": "Each law's displacement array starts at the zero-load seed "
+                              "and then lists the accepted states of that law.",
                 "scope": "Mode-III anti-plane shear in a weak seam",
                 "baseline_extension_check": default_case}
     write_run(args.output, "fracture", metadata, tables, fields=arrays, diagnostics=checks)

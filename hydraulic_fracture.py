@@ -3,8 +3,6 @@ import argparse
 from collections import deque
 from pathlib import Path
 
-import firedrake as fd
-from firedrake.exceptions import ConvergenceError
 import numpy as np
 
 from phase_checks import StepRejected, damage_residual, equilibrium_residual
@@ -32,6 +30,9 @@ def run(*, nx=NX, ny=NY, steps=STEPS, dt=DT, max_iterations=160,
     pressures). A third diagnostics dictionary, when requested, contains the
     actual accepted times, required for plotting adaptive or custom runs.
     """
+    import firedrake as fd
+    from firedrake.exceptions import ConvergenceError
+
     if any(not isinstance(n, (int, np.integer)) or n <= 0
            for n in (nx, ny, steps, max_iterations)):
         raise ValueError("Mesh sizes, steps and iterations must be positive integers")
@@ -326,6 +327,7 @@ def main(argv=None):
                 "matrix_mobility": MATRIX, "channel_mobility": CHANNEL,
                 "full_injection_rate_mm2_per_s": RATE, "quick": args.quick,
                 "baseline_extension_check": default_case,
+                "nodal_field_axes": ["time_s", "y_mm", "x_mm"],
                 "units": "mm, MPa, s; fluid content and energies per unit out-of-plane thickness",
                 "scope": "Sealed Biot poroelasticity with hybrid AT2 and diffuse damage-dependent mobility"}
     tables = {"response": (["time_s", "inlet_pressure_mpa", "crack_half_length_mm",
@@ -334,6 +336,8 @@ def main(argv=None):
               "diagnostics": (diagnostics["history_columns"], diagnostics["history"])}
     write_run(args.output, "hydraulic_fracture", metadata, tables,
               fields={"damage": fields, "pressure": pressures, "time_s": times,
+                      "x_mm": np.linspace(0, X, parameters["nx"] + 1),
+                      "y_mm": np.linspace(0, Y, parameters["ny"] + 1),
                       "max_displacement_mm": max_displacement},
               diagnostics=diagnostics)
     if not args.no_render:

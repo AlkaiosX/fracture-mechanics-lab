@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timezone
+import errno
 import hashlib
 import importlib.metadata
 import json
@@ -10,9 +12,9 @@ import os
 from pathlib import Path
 import platform
 import re
+import shutil
 import subprocess
 import sys
-import tempfile
 
 import numpy as np
 
@@ -75,38 +77,87 @@ def _git(root, *args):
 def environment_metadata():
     """Report installed software, including PETSc when already loaded."""
     versions = {}
+    source_commits = {}
     for package in ("numpy", "scipy", "matplotlib", "Pillow", "firedrake",
                     "petsc4py", "mpi4py"):
         try:
-            versions[package] = importlib.metadata.version(package)
+            distribution = importlib.metadata.distribution(package)
         except importlib.metadata.PackageNotFoundError:
             versions[package] = None
+            continue
+        versions[package] = distribution.version
+        # A development version can cover many builds. PEP 610 records the
+        # exact revision for direct VCS installs. Keep only the revision.
+        direct_url = distribution.read_text("direct_url.json")
+        if direct_url:
+            revision = json.loads(direct_url).get("vcs_info", {}).get("commit_id")
+            if revision:
+                source_commits[package] = revision
     result = {"python": platform.python_version(), "platform": platform.system(),
-              "machine": platform.machine(), "packages": versions}
+              "machine": platform.machine(), "packages": versions,
+              "package_source_commits": source_commits}
     petsc = sys.modules.get("petsc4py.PETSc")
     if petsc is not None:
         result["petsc"] = {
             "version": list(petsc.Sys.getVersion()),
             "mumps_available": bool(petsc.Sys.hasExternalPackage("mumps")),
             "scalar_dtype": np.dtype(petsc.ScalarType).name,
+            "index_dtype": np.dtype(petsc.IntType).name,
         }
+    mpi = sys.modules.get("mpi4py.MPI")
+    if mpi is not None:
+        vendor, version = mpi.get_vendor()
+        result["mpi"] = {"vendor": vendor, "version": list(version)}
     return result
 
 
-def source_metadata():
-    root = Path(__file__).resolve().parent
-    status = _git(root, "status", "--porcelain", "--untracked-files=normal")
+def source_metadata(root=None):
+    root = Path(__file__).resolve().parent if root is None else Path(root).resolve()
+    # An unpacked source archive may itself live inside another checkout.
+    # Only the repository owning these example scripts supplies their commit.
+    top = _git(root, "rev-parse", "--show-toplevel")
+    is_checkout = top is not None and Path(top).resolve() == root
+    status = _git(root, "status", "--porcelain", "--untracked-files=normal") if is_checkout else None
     sources = sorted(root.glob("*.py")) + sorted(root.glob("requirements*.txt"))
     return {
-        "git_commit": _git(root, "rev-parse", "HEAD"),
+        "git_commit": _git(root, "rev-parse", "HEAD") if is_checkout else None,
         "git_dirty": None if status is None else bool(status),
         "sha256": {str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest()
                    for path in sources},
     }
 
 
+@contextmanager
+def _staging_directory(output):
+    """Reserve an empty destination and keep its existing directory identity."""
+    created = False
+    try:
+        output.mkdir(parents=True)
+        created = True
+    except FileExistsError:
+        pass
+    staging = output / ".run-pending"
+    try:
+        staging.mkdir(mode=0o700)  # Exclusive across processes writing the same run.
+        try:
+            if any(path != staging for path in output.iterdir()):
+                raise FileExistsError(f"Output directory is no longer empty: {output}")
+            yield staging
+        finally:
+            shutil.rmtree(staging)
+    except BaseException:
+        if created:
+            try:
+                output.rmdir()
+            except OSError as error:
+                # Another writer can win the reservation after our initial mkdir.
+                if error.errno not in (errno.ENOTEMPTY, errno.EEXIST, errno.ENOENT):
+                    raise
+        raise
+
+
 def write_run(output, example, parameters, histories, fields=None, diagnostics=None):
-    """Save numerical data in an empty directory, writing the manifest last.
+    """Publish numerical data under an exclusive reservation, committing the manifest last.
 
     ``histories`` maps a simple filename stem to ``(column_names, 2D array)``.
     All arrays must be numeric and finite. Each run needs a fresh output
@@ -152,10 +203,7 @@ def write_run(output, example, parameters, histories, fields=None, diagnostics=N
     }
     # Validate metadata before creating any output files.
     json.dumps(manifest, allow_nan=False)
-    output.mkdir(parents=True, exist_ok=True)
-    manifest_path = output / "metadata.json"
-    with tempfile.TemporaryDirectory(prefix=".run-", dir=output) as temporary:
-        staging = Path(temporary)
+    with _staging_directory(output) as staging:
         for name, (columns, values) in arrays.items():
             np.savetxt(staging / (name + ".csv"), values, delimiter=",",
                        header=",".join(columns), comments="", fmt="%.17g")
@@ -164,9 +212,16 @@ def write_run(output, example, parameters, histories, fields=None, diagnostics=N
         data_files = sorted(staging.iterdir())
         manifest["output_sha256"] = {
             path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in data_files}
-        for path in data_files:
-            os.replace(path, output / path.name)
         (staging / "metadata.json").write_text(
             json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-        os.replace(staging / "metadata.json", manifest_path)
+        published = []
+        try:
+            for path in [*data_files, staging / "metadata.json"]:
+                destination = output / path.name
+                os.rename(path, destination)
+                published.append(destination)
+        except BaseException:
+            for destination in published:
+                destination.unlink(missing_ok=True)
+            raise
     return output
