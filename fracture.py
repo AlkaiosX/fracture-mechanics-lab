@@ -1,12 +1,19 @@
 """Dimensionless 2D anti-plane shear fracture under displacement control."""
+import argparse
+from collections import deque
 from pathlib import Path
 
 import firedrake as fd
+from firedrake.exceptions import ConvergenceError
 import numpy as np
+
+from phase_checks import StepRejected, damage_residual, equilibrium_residual
+from run_utils import add_common_arguments, write_run
 
 LENGTH, HEIGHT = 3., 1.2   # Strip dimensions in the chosen length unit.
 NX, NY = 90, 36            # Rectangles across and through the strip, split into triangles.
 ELL = .075                 # Diffuse crack length scale (same unit as LENGTH).
+SEAM_WIDTH = .15           # Physical toughness-gradient width, independent of ELL.
 MU = 1.                    # Shear modulus in normalised stress units.
 GC = .01                   # Fracture energy in stress times length units.
 KAPPA = 1e-5               # Residual fraction of shear stiffness at full damage.
@@ -14,10 +21,29 @@ SEED = .55                 # Initial edge slit length from the left boundary.
 STROKE = 1.375               # Final relative out-of-plane motion of the grips.
 STEPS = 88                 # Equal increments from the unloaded state.
 
-def simulate(law):
-    """Alternately solve shear equilibrium and bounded damage at each load."""
+def simulate(law, *, nx=NX, ny=NY, steps=STEPS, stroke=STROKE, ell=ELL,
+             seam_width=SEAM_WIDTH, max_iterations=1000, max_halvings=8,
+             stagger_tolerance=1e-4, vi_tolerance=1e-5,
+             equilibrium_tolerance=1e-8, return_diagnostics=False):
+    """Solve shear equilibrium and irreversible damage with checked acceptance.
+
+    Failed trial increments are rolled back and bisected. Only accepted fields
+    advance the irreversibility bound. The legacy return is (fields, response);
+    with return_diagnostics=True, a third dictionary records actual increments,
+    residuals, energies and rejected attempts.
+    """
+    if law not in ("AT1", "AT2"):
+        raise ValueError("Choose AT1 or AT2")
+    if any(not isinstance(n, (int, np.integer)) or n <= 0
+           for n in (nx, ny, steps, max_iterations)) or ny % 2:
+        raise ValueError("Mesh sizes, steps and iterations must be positive integers; ny must be even")
+    if not isinstance(max_halvings, (int, np.integer)) or max_halvings < 0:
+        raise ValueError("max_halvings must be a nonnegative integer")
+    if any(not np.isfinite(a) or a <= 0 for a in
+           (stroke, ell, seam_width, stagger_tolerance, vi_tolerance, equilibrium_tolerance)):
+        raise ValueError("Lengths and solver tolerances must be finite and positive")
     weight, power = {"AT1": (3 / 8, 1), "AT2": (1 / 2, 2)}[law]
-    mesh = fd.RectangleMesh(NX, NY // 2, LENGTH, HEIGHT / 2)
+    mesh = fd.RectangleMesh(nx, ny // 2, LENGTH, HEIGHT / 2)
     if mesh.comm.size != 1:
         raise ValueError("Run this example in serial.")
     # Mode III displacement is antisymmetric across the slit. Solve the
@@ -33,12 +59,13 @@ def simulate(law):
     # Initialise damage by distance from a straight slit. Later steps allow
     # damage to grow anywhere. The committed field prevents healing.
     distance = fd.sqrt(mid**2 + fd.max_value(x - SEED, 0.)**2)
-    profile = (fd.exp(-distance / ELL) if law == "AT2" else
-               fd.max_value(1 - distance / (2 * ELL), 0.)**2)
+    profile = (fd.exp(-distance / ell) if law == "AT2" else
+               fd.max_value(1 - distance / (2 * ell), 0.)**2)
     d = fd.Function(space).interpolate(profile)
     lower = fd.Function(space).assign(d)
     upper = fd.Function(space).assign(1.)
     u = fd.Function(space)
+    accepted_u = fd.Function(space)
     test = fd.TestFunction(space)
     trial = fd.TrialFunction(space)
     g = KAPPA + (1 - KAPPA) * (1 - d)**2
@@ -59,11 +86,12 @@ def simulate(law):
     elastic = .5 * MU * fd.inner(fd.grad(u), fd.grad(u))
     # A weaker mid-plane represents a joined specimen. Tougher material in
     # the two loading arms keeps the example focused on fracture of the joint.
-    toughness = GC * (1 + 3 * (1 - fd.exp(-(mid / (2 * ELL))**2)))
-    crack = weight * toughness * (d**power / ELL + ELL * fd.inner(fd.grad(d), fd.grad(d)))
+    toughness = GC * (1 + 3 * (1 - fd.exp(-(mid / seam_width)**2)))
+    crack = weight * toughness * (d**power / ell + ell * fd.inner(fd.grad(d), fd.grad(d)))
     residual = fd.derivative((g * elastic + crack) * fd.dx, d, test)
+    jacobian = fd.derivative(residual, d)
     damage = fd.NonlinearVariationalSolver(
-        fd.NonlinearVariationalProblem(residual, d, J=fd.derivative(residual, d)),
+        fd.NonlinearVariationalProblem(residual, d, J=jacobian),
         solver_parameters={**linear, "snes_type": "vinewtonrsls", "snes_atol": 1e-11})
 
     # Sample on the nodal grid. Read the front from the connected d >= 0.8
@@ -71,47 +99,105 @@ def simulate(law):
     coords = np.column_stack([fd.Function(space).interpolate(c).dat.data_ro for c in (x, mid)])
     ordering = np.lexsort((coords[:, 0], coords[:, 1]))
     def snapshot():
-        half = d.dat.data_ro[ordering].reshape(NY // 2 + 1, NX + 1)
-        return np.vstack((half[:0:-1], half))
+        half = d.dat.data_ro[ordering].reshape(ny // 2 + 1, nx + 1)
+        return np.vstack((half[:0:-1], half)).copy()
     # With two uniformly displaced grips, the upper reaction per thickness
     # and the relative grip displacement are work-conjugate for the full strip.
     residual_u = MU * g * fd.inner(fd.grad(u), fd.grad(test)) * fd.dx
     fields = [snapshot()]
     response = [(0., 0.)]
-    for travel in np.linspace(0., STROKE, STEPS+1)[1:]:
+    initial_fracture = 2 * float(fd.assemble(crack * fd.dx))
+    columns = ["displacement", "increment", "iterations", "damage_change",
+               "projected_damage_residual", "equilibrium_residual",
+               "absolute_equilibrium_residual", "elastic_energy", "fracture_energy",
+               "external_work", "reaction_balance_error"]
+    records = [[0., 0., 0, 0., 0., 0., 0., 0., initial_fracture, 0., 0.]]
+    rejections = []
+    pending = deque((float(value), 0) for value in np.linspace(0., stroke, steps+1)[1:])
+    while pending:
+        travel, level = pending.popleft()
+        previous_travel = response[-1][0]
+        increment = travel - previous_travel
+        # All trial solves start from the last accepted state. Neither the
+        # history bound nor the saved displacement is mutated until acceptance.
+        d.assign(lower)
+        u.assign(accepted_u)
         grip.assign(travel/2)
-        for iteration in range(1000):
-            old = d.dat.data_ro.copy()
-            mechanics.solve()
-            damage.solve(bounds=(lower, upper))
-            if np.max(np.abs(d.dat.data_ro - old)) < 1e-4:
-                break
-        else:
-            raise RuntimeError(f"{law} failed to settle at grip displacement {travel:.3f}")
-        field = snapshot()
-        if not np.isfinite(field).all() or np.min(field-fields[-1]) < -1e-8 or field.max() > 1+1e-8:
-            raise RuntimeError("Invalid damage field")
-        # Read the force vector before Dirichlet elimination. Retain the
-        # upper grip reaction after checking balance with the symmetry plane.
-        mechanics.solve()
-        reaction = fd.assemble(residual_u).dat.data_ro
-        upper_force = float(reaction[top.nodes].sum())
-        symmetry_force = float(reaction[symmetry.nodes].sum())
-        if not np.isfinite([upper_force, symmetry_force]).all() or abs(upper_force + symmetry_force) > 1e-8:
-            raise RuntimeError("Nonfinite or unbalanced grip reactions")
+        try:
+            for iteration in range(1, max_iterations + 1):
+                old = d.dat.data_ro.copy()
+                mechanics.solve()
+                damage.solve(bounds=(lower, upper))
+                change = float(np.max(np.abs(d.dat.data_ro - old)))
+                if not np.isfinite(change):
+                    raise StepRejected("Nonfinite damage update")
+                if change <= stagger_tolerance:
+                    # Check both equations at the same final (u,d) state.
+                    mechanics.solve()
+                    projected = damage_residual(residual, jacobian, d, lower, upper)
+                    equilibrium, absolute = equilibrium_residual(residual_u, [top, symmetry])
+                    if projected <= vi_tolerance and equilibrium <= equilibrium_tolerance:
+                        break
+            else:
+                raise StepRejected(f"Coupled residuals did not settle in {max_iterations} iterations")
+            field = snapshot()
+            if (not np.isfinite(field).all() or np.min(field-fields[-1]) < -1e-8
+                    or field.max() > 1+1e-8):
+                raise StepRejected("Invalid or healing damage field")
+            # Read the force vector before Dirichlet elimination.
+            reaction = fd.assemble(residual_u).dat.data_ro
+            upper_force = float(reaction[top.nodes].sum())
+            symmetry_force = float(reaction[symmetry.nodes].sum())
+            balance = abs(upper_force + symmetry_force)
+            if not np.isfinite([upper_force, symmetry_force]).all() or balance > 1e-8:
+                raise StepRejected("Nonfinite or unbalanced grip reactions")
+            elastic_energy = 2 * float(fd.assemble(g * elastic * fd.dx))
+            fracture_energy = 2 * float(fd.assemble(crack * fd.dx))
+            if not np.isfinite([elastic_energy, fracture_energy]).all():
+                raise StepRejected("Nonfinite energy")
+        except (ConvergenceError, StepRejected) as exc:
+            d.assign(lower)
+            u.assign(accepted_u)
+            grip.assign(previous_travel/2)
+            rejections.append({"target": travel, "increment": increment,
+                               "level": level, "reason": str(exc)})
+            if level >= max_halvings:
+                raise RuntimeError(
+                    f"{law}: rejected displacement {travel:.8g} after {max_halvings} halvings: {exc}"
+                ) from exc
+            midpoint = previous_travel + increment/2
+            if midpoint <= previous_travel or midpoint >= travel:
+                raise RuntimeError("Load increment reached floating-point resolution") from exc
+            pending.appendleft((travel, level+1))
+            pending.appendleft((midpoint, level+1))
+            continue
+        work = records[-1][9] + .5 * (response[-1][1] + upper_force) * increment
+        records.append([travel, increment, iteration, change, projected, equilibrium,
+                        absolute, elastic_energy, fracture_energy, work, balance])
         response.append((travel, upper_force))
         fields.append(field)
         lower.assign(d)
-    return np.asarray(fields), np.asarray(response)
+        accepted_u.assign(u)
+    result = np.asarray(fields), np.asarray(response)
+    diagnostics = {"accepted_steps": len(response)-1, "rejected_attempts": len(rejections),
+                   "rejections": rejections, "history_columns": columns, "history": records[1:],
+                   "initial_state_solved": False, "initial_fracture_energy": initial_fracture,
+                   "initial_state_note": "The prescribed seed is recorded at zero load; residual acceptance applies to subsequent increments.",
+                   "energy_note": "External work uses trapezoidal load integration; energies are diagnostics, not an asserted exact discrete work balance.",
+                   "stagger_tolerance": stagger_tolerance, "vi_tolerance": vi_tolerance,
+                   "equilibrium_tolerance": equilibrium_tolerance,
+                   "max_iterations": max_iterations, "max_halvings": max_halvings}
+    return (*result, diagnostics) if return_diagnostics else result
 
 
 def front(field):
-    below = np.flatnonzero(field[NY // 2] < .8)
-    tip_index = below[0] - 1 if below.size else NX
-    return tip_index * LENGTH / NX
+    ny, nx = np.asarray(field).shape[0]-1, np.asarray(field).shape[1]-1
+    below = np.flatnonzero(field[ny // 2] < .8)
+    tip_index = max(0, below[0] - 1) if below.size else nx
+    return tip_index * LENGTH / nx
 
 
-def uniform_shear(law, strain):
+def uniform_shear(law, strain, *, ell=ELL):
     """Homogeneous material reference under monotonically increasing shear.
 
     At constant damage the gradient term vanishes. Minimising the local
@@ -120,16 +206,16 @@ def uniform_shear(law, strain):
     """
     drive = (1 - KAPPA) * MU * strain**2
     if law == "AT1":
-        onset = 3 * GC / (8 * ELL)
+        onset = 3 * GC / (8 * ell)
         damage = 1 - onset / np.maximum(drive, onset)
     elif law == "AT2":
-        damage = drive / (drive + GC / ELL)
+        damage = drive / (drive + GC / ell)
     else:
         raise ValueError("Choose AT1 or AT2.")
     return (KAPPA + (1 - KAPPA) * (1 - damage)**2) * MU * strain
 
 
-def render(histories):
+def render(histories, *, output=None, ell=ELL):
     """Export a README animation of the actual load steps for both laws."""
     import matplotlib.pyplot as plt
     from matplotlib.animation import FuncAnimation, PillowWriter
@@ -142,7 +228,7 @@ def render(histories):
     reference.set(title="Homogeneous material response", xlabel="Shear strain",
                   ylabel="Shear stress")
     reference.grid(alpha=.2)
-    strain = np.linspace(0., 4 * np.sqrt(GC / (MU * ELL)), 401)
+    strain = np.linspace(0., 4 * np.sqrt(GC / (MU * ell)), 401)
     chart.set(title="Reaction force vs displacement",
               xlabel="Relative grip displacement",
               ylabel="Upper grip reaction per unit thickness")
@@ -151,7 +237,7 @@ def render(histories):
     images, titles = [], []
     for ax, (law, (fields, response)), color, marker in zip(
             axes, histories.items(), ("#146578", "#a54627"), ("o", "s")):
-        reference.plot(strain, uniform_shear(law, strain), color=color, lw=2, label=law)
+        reference.plot(strain, uniform_shear(law, strain, ell=ell), color=color, lw=2, label=law)
         # The fine guide shows the full calculated history. The coloured
         # marker and trace show how much of that path has been traversed.
         chart.plot(*response.T, color=color, lw=1, alpha=.3)
@@ -162,8 +248,9 @@ def render(histories):
         chart.update_datalim(response)
         curves.append(curve)
         markers.append(point)
-        image = ax.imshow(fields[0], origin="lower", extent=(-LENGTH/(2*NX),
-                          LENGTH+LENGTH/(2*NX), -HEIGHT/(2*NY), HEIGHT+HEIGHT/(2*NY)),
+        nx, ny = fields.shape[2]-1, fields.shape[1]-1
+        image = ax.imshow(fields[0], origin="lower", extent=(-LENGTH/(2*nx),
+                          LENGTH+LENGTH/(2*nx), -HEIGHT/(2*ny), HEIGHT+HEIGHT/(2*ny)),
                           cmap="magma", vmin=0, vmax=1, interpolation="nearest")
         ax.set(xlim=(0,LENGTH), ylim=(0,HEIGHT), ylabel="y")
         images.append(image)
@@ -173,26 +260,72 @@ def render(histories):
     reference.legend(frameon=False, fontsize=9)
     axes[-1].set_xlabel("x")
     fig.colorbar(images[0], ax=axes, label="Damage", shrink=.75)
-    def draw(i):
+    def draw(travel):
         for (law, (fields, response)), image, title, curve, point in zip(
                 histories.items(), images, titles, curves, markers):
+            # Each law can accept different substeps. Show its most recent
+            # accepted state at this displacement; never fabricate a field.
+            i = int(np.searchsorted(response[:, 0], travel, side="right") - 1)
             curve.set_data(response[:i+1, 0], response[:i+1, 1])
             point.set_data([response[i, 0]], [response[i, 1]])
             image.set_data(fields[i])
-            title.set_text(f"{law}   |   {'Initial slit' if i == 0 else f'Load step {i:02d}'}"
+            title.set_text(f"{law}   |   Displacement {response[i, 0]:.4f}"
                            f"   |   Front x = {front(fields[i]):.2f}")
-    frames = list(range(len(next(iter(histories.values()))[0])))
+    frames = np.unique(np.concatenate([response[:, 0] for _, response in histories.values()])).tolist()
     anim = FuncAnimation(fig, draw, frames=frames + [frames[-1]] * 4)
-    anim.save(Path(__file__).parent / "figures" / "fracture.gif", writer=PillowWriter(fps=8))
+    destination = Path(output) if output is not None else Path(__file__).parent / "figures" / "fracture.gif"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    anim.save(destination, writer=PillowWriter(fps=8))
     plt.close(fig)
 
 
-if __name__ == "__main__":
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_common_arguments(parser, default_output="results/fracture")
+    parser.add_argument("--quick", action="store_true", help="Short coarse infrastructure smoke run")
+    parser.add_argument("--nx", type=int, help="Horizontal mesh divisions")
+    parser.add_argument("--ny", type=int, help="Full-height mesh divisions (even)")
+    parser.add_argument("--steps", type=int, help="Nominal displacement increments")
+    parser.add_argument("--stroke", type=float, help="Final relative grip displacement")
+    parser.add_argument("--ell", type=float, default=ELL, help="Phase-field regularisation length")
+    parser.add_argument("--seam-width", type=float, default=SEAM_WIDTH,
+                        help="Physical toughness-gradient width, independent of ell")
+    args = parser.parse_args(argv)
+    parameters = {"nx": args.nx if args.nx is not None else (48 if args.quick else NX),
+                  "ny": args.ny if args.ny is not None else (24 if args.quick else NY),
+                  "steps": args.steps if args.steps is not None else (4 if args.quick else STEPS),
+                  "stroke": args.stroke if args.stroke is not None else (.06 if args.quick else STROKE),
+                  "ell": args.ell, "seam_width": args.seam_width}
+    default_case = (not args.quick and parameters ==
+                    {"nx": NX, "ny": NY, "steps": STEPS, "stroke": STROKE,
+                     "ell": ELL, "seam_width": SEAM_WIDTH})
     histories = {}
+    tables, arrays, checks = {}, {}, {}
     for law in ("AT1", "AT2"):
-        histories[law] = simulate(law)
-        tips = [front(field) for field in histories[law][0]]
-        print(law, "front positions:", np.round(tips, 3), flush=True)
-        if tips[-1] - tips[0] < 2 * ELL:
+        fields, response, diagnostics = simulate(law, **parameters, return_diagnostics=True)
+        histories[law] = fields, response
+        tips = np.asarray([front(field) for field in fields])
+        print(f"{law}: {len(response)-1} accepted increments, "
+              f"{diagnostics['rejected_attempts']} retries, final front {tips[-1]:.4f}", flush=True)
+        if default_case and tips[-1] - tips[0] < 2 * args.ell:
             raise RuntimeError(f"{law} crack did not advance appreciably.")
-    render(histories)
+        key = law.lower()
+        tables[key + "_response"] = (["displacement", "reaction", "crack_front"],
+                                     np.column_stack((response, tips)))
+        tables[key + "_diagnostics"] = (diagnostics["history_columns"], diagnostics["history"])
+        arrays[key + "_damage"] = fields
+        arrays[key + "_displacement"] = response[:, 0]
+        checks[law] = diagnostics
+    metadata = {**parameters, "length": LENGTH, "height": HEIGHT, "mu": MU,
+                "gc": GC, "residual_stiffness": KAPPA, "seed": SEED,
+                "quick": args.quick, "units": "dimensionless",
+                "scope": "Mode-III anti-plane shear in a weak seam",
+                "baseline_extension_check": default_case}
+    write_run(args.output, "fracture", metadata, tables, fields=arrays, diagnostics=checks)
+    if not args.no_render:
+        render(histories, output=args.output / "fracture.gif", ell=args.ell)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

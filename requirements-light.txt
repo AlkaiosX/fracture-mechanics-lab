@@ -1,0 +1,6 @@
+# Lightweight examples and figures, verified with Python 3.12.
+# Firedrake has a separate environment; do not install these pins over it.
+numpy==2.3.5
+scipy==1.17.0
+matplotlib==3.10.8
+Pillow==13.0.0

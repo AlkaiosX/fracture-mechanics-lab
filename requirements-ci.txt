@@ -1,0 +1,2 @@
+# The regression suite uses Python's standard-library unittest runner.
+-r requirements-light.txt
