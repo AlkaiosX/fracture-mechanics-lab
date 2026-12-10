@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 880 450" width="880" height="450" role="img"
+     aria-labelledby="title description">
+  <title id="title">Mode I opening and Mode II in-plane sliding</title>
+  <desc id="description">Two identical undeformed one-millimetre square plates have a horizontal
+    diffuse damage seed running from the middle of the left edge to the centre. The lower
+    edges are fixed and the sides are traction-free. The top grip moves up in Mode I and
+    right in Mode II, with the other displacement component held at zero.</desc>
+  <defs>
+    <clipPath id="inside"><rect width="204" height="204"/></clipPath>
+    <pattern id="support" width="9" height="12" patternUnits="userSpaceOnUse">
+      <path d="M-5 12L4 0M4 12L13 0" fill="none" stroke="#51626b" stroke-width="1.4"/>
+    </pattern>
+    <g id="plate">
+      <rect width="204" height="204" fill="#eaf0ef"/>
+      <!-- Three nested strokes symbolise a diffuse seed; both cases use the same band. -->
+      <g clip-path="url(#inside)" fill="none" stroke-linecap="round">
+        <path d="M0 102h102" stroke="#ecd5c2" stroke-width="16"/>
+        <path d="M0 102h102" stroke="#e2ac89" stroke-width="9"/>
+        <path d="M0 102h102" stroke="#9e4f2e" stroke-width="3"/>
+      </g>
+      <rect width="204" height="204" fill="none" stroke="#344950" stroke-width="2"/>
+      <path d="M0 0h204" stroke="#146b70" stroke-width="7"/>
+      <rect x="0" y="204" width="204" height="13" fill="url(#support)"/>
+      <path d="M0 204h204" stroke="#344950" stroke-width="4"/>
+      <!-- Dimension lines, with slash ticks at the two ends of the interval. -->
+      <g fill="none" stroke="#78868a" stroke-width="1.2">
+        <path d="M-32 0h22M-32 204h22M-25 0v204M-29 4l8-8M-29 208l8-8"/>
+      </g>
+      <text x="-102" y="-35" transform="rotate(-90)" text-anchor="middle"
+            font-size="16" fill="#41545a">1 mm</text>
+    </g>
+    <g id="up" fill="#146b70">
+      <path d="M-2 0v-22h-6l8-13 8 13H2V0z"/>
+    </g>
+  </defs>
+  <rect width="880" height="450" rx="8" fill="#fbfaf7"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#243b43">
+    <path d="M440 24v345M30 384h820" fill="none" stroke="#cdd6d4"/>
+    <g font-size="31" font-weight="bold">
+      <text x="40" y="53">Mode I</text>
+      <text x="474" y="53">Mode II</text>
+    </g>
+    <g font-size="23">
+      <text x="156" y="52">Opening</text>
+      <text x="602" y="52">In-plane sliding</text>
+    </g>
+    <g font-size="17" fill="#3c545a">
+      <text x="40" y="84">Top grip  (uₓ, uᵧ) = (0, Δ)</text>
+      <text x="474" y="84">Top grip  (uₓ, uᵧ) = (Δ, 0)</text>
+    </g>
+    <use xlink:href="#plate" x="125" y="143"/>
+    <use xlink:href="#plate" x="559" y="143"/>
+    <g>
+      <use xlink:href="#up" x="150" y="136"/>
+      <use xlink:href="#up" x="227" y="136"/>
+      <use xlink:href="#up" x="304" y="136"/>
+      <path d="M615 119h78v-6l14 8-14 8v-6h-78z" fill="#146b70"/>
+    </g>
+    <g font-size="17">
+      <path d="M43 419h28" stroke="#e2ac89" stroke-width="10" stroke-linecap="round"/>
+      <path d="M43 419h28" stroke="#9e4f2e" stroke-width="3" stroke-linecap="round"/>
+      <text x="85" y="425">0.5 mm diffuse seed</text>
+      <rect x="321" y="417" width="30" height="10" fill="url(#support)"/>
+      <path d="M321 417h30" stroke="#344950" stroke-width="3"/>
+      <text x="362" y="425">Fixed lower edge</text>
+      <path d="M603 409v20" stroke="#344950" stroke-width="2"/>
+      <text x="618" y="425">Traction-free sides</text>
+    </g>
+  </g>
+</svg>

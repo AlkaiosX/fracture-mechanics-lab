@@ -19,6 +19,8 @@ The geometries and material constants are illustrative.
 
 ## Opening and sliding an edge crack
 
+![Mode I pulls the upper grip upwards and Mode II slides it to the right. Both square plates have a fixed lower edge and a horizontal diffuse seed extending halfway from the left edge.](figures/inplane_loading.svg)
+
 The two in-plane benchmarks share a 1 mm square plate. A horizontal damaged
 zone extends from the left edge to the centre. The lower grip is fixed. In
 **Mode I**, the upper grip moves upwards and opens the flaw. In **Mode II**,
