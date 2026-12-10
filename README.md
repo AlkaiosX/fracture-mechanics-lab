@@ -6,13 +6,14 @@ that connect field evolution to force, pressure and deformation histories.
 
 The geometries and material constants are illustrative. 
 
-| Example | Model and loading | Implementation | Scope |
-|---|---|---|---|
-| [inplane_fracture.py](inplane_fracture.py) | AT1/AT2 in Mode I opening and Mode II in-plane sliding | Firedrake, plane-strain vector displacement and bounded damage | Two loading directions on the same edge-seeded square |
-| [fracture.py](fracture.py) | AT1/AT2 fracture in anti-plane shear (mode III) | Firedrake, scalar displacement and bounded damage | Crack growth along a weaker seam |
-| [hydraulic_fracture.py](hydraulic_fracture.py) | Plane-strain Biot poroelasticity with hybrid AT2 damage | Firedrake, coupled displacement–pressure and bounded damage | Injection into a diffuse conductive flaw |
-| [foam_2d.py](foam_2d.py) | Plane-strain compression with pressure-sensitive plasticity | NumPy/SciPy finite elements | Small-strain compaction with isotropic hardening |
-| [foam.py](foam.py) | Hydrostatic loading and unloading | NumPy material-point update | Permanent volumetric compaction |
+| Loading and results | What to look for | Implementation |
+|---|---|---|
+| [Mode I · opening](#opening-and-sliding-an-edge-crack) | [Damage and vertical grip reaction for AT1 and AT2](#mode-i-opening) | [Firedrake · plane strain](inplane_fracture.py) |
+| [Mode II · in-plane sliding](#opening-and-sliding-an-edge-crack) | [Damage and horizontal grip reaction for both laws](#mode-ii-in-plane-sliding) | [Firedrake · plane strain](inplane_fracture.py) |
+| [Mode III · anti-plane shear](#a-crack-advancing-in-anti-plane-shear) | Crack advance along the seam and the force on the moving grip | [Firedrake · anti-plane](fracture.py) |
+| [Hydraulic fracture](#hydraulic-fracture-under-constant-rate-injection) | Pore pressure, damage and crack half-length during injection | [Firedrake · Biot and AT2](hydraulic_fracture.py) |
+| [Foam block](#compressing-a-2d-foam-block) | Where the block compacts and how much force the platen carries | [NumPy/SciPy · plane strain](foam_2d.py) |
+| [Foam material point](#hydrostatic-loading-and-unloading-at-one-point) | How much volume change remains after unloading | [NumPy · hydrostatic update](foam.py) |
 
 [Run the examples](#run-locally) · [Environment](docs/environment.md) ·
 [Verification](docs/verification.md) · [Research roadmap](docs/roadmap.md)
@@ -28,13 +29,44 @@ it moves to the right, sliding the upper material relative to the lower
 material. The damage field can evolve across the full plate and a growing
 crack can turn under shear. The mode names describe the applied loading.
 
-```sh
-OMP_NUM_THREADS=1 python inplane_fracture.py --mode I  --output results/mode_I
-OMP_NUM_THREADS=1 python inplane_fracture.py --mode II --output results/mode_II
-```
+### Mode I opening
 
-Both commands use AT2 by default. To compare fracture laws under the same
-loading, repeat either command with `--law AT1` and a fresh output directory.
+![Mode I at 9 µm of grip travel. Both damage bands extend horizontally across the plate. The vertical grip reaction peaks and then falls for each law.](figures/inplane_mode_i.png)
+
+The starter extends horizontally to the opposite edge. The highest sampled
+vertical reactions are 624 N for AT1 and 596 N for AT2.
+
+### Mode II in-plane sliding
+
+![Mode II at 18 µm of grip travel. The seed-connected band turns down towards the lower-right corner under both laws. The plot follows the horizontal reaction.](figures/inplane_mode_ii.png)
+
+With the upper grip moving right, the band turns down towards the lower-right
+corner. The highest sampled horizontal reactions are 492 N for AT1 and
+476 N for AT2.
+
+Both figures use the same damage scale, from 0 (intact) to 1 (fully damaged).
+The markers on the force curves locate the grip travel shown in the maps.
+These are illustrative results on one 48 × 48 grid with a phase-field length
+of 0.04 mm. [Firedrake run, fields and reaction histories](https://github.com/AlkaiosX/fracture-mechanics-lab/actions/runs/48532949995)
+
+<details>
+<summary>Reproduce the two in-plane figures</summary>
+
+From the repository root, run the four histories in a Firedrake environment,
+then plot the exported data. Each law uses the same grid and loading schedule
+as its counterpart.
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+for mode in I II; do
+  for law in 1 2; do
+    python inplane_fracture.py --mode "$mode" --law "AT$law" \
+      --n 48 --steps 36 --max-stagger-iterations 1200 --no-render \
+      --output "results/mode_$mode/at$law"
+  done
+done
+python figures/render_inplane_results.py results results/figures
+```
 
 Each run pairs the damage map with the reaction along the loading direction.
 The numerical output includes both displacement components, opening and
@@ -47,13 +79,18 @@ The [verification record](docs/verification.md#in-plane-opening-and-sliding)
 describes the diffuse seed, constitutive choices and comparison criteria.
 [Original tension and shear benchmarks](https://doi.org/10.1016/j.cma.2010.04.011)
 
+</details>
+
 ## A crack advancing in anti-plane shear
+
+![Mode III loading on a slit strip. At the left end the upper grip moves towards the viewer and the lower grip moves away. The slit ends on a weaker horizontal seam.](figures/mode_iii_loading.svg)
+
+The grips move out of the image plane in opposite directions. As their
+separation increases, the animation tracks the damage along the seam and the
+force on the upper grip, per unit thickness.
 
 ![AT1 and AT2 damage maps synchronised with grip reactions, alongside homogeneous shear stress–strain curves](figures/fracture.gif)
 
-Two grips at the left end of a slit strip move out of the image plane in
-opposite directions. Their relative displacement increases from zero. The
-upper-right plot shows the reaction at the upper grip per unit thickness.
 Filled markers follow the current load step. Open markers identify the highest
 sampled reaction. All axes use normalised units.
 
@@ -84,13 +121,17 @@ this example is not evidence of arbitrary crack-path prediction in a vertebra.
 
 ## Hydraulic fracture under constant-rate injection
 
+![A Gaussian fluid source feeds a short conductive flaw at the centre of a sealed, traction-free 8 by 4 mm panel. Symmetry gives a quarter-panel computational domain.](figures/hydraulic_loading.svg)
+
+Fluid enters the flaw at a constant rate. The white cross in the animation
+marks the injection point, where the inlet-pressure history is measured.
+
 ![Pore pressure and phase-field damage during injection, beside the inlet pressure and crack half-length histories](figures/hydraulic_fracture.gif)
 
-Fluid enters a short horizontal flaw at the centre of an 8 × 4 mm saturated
-panel. The pressure map shows where the fluid pressurises the solid. The
+The pressure map shows where the fluid pressurises the solid. The
 damage map shows where the solid loses stiffness. The two curves track the
 pressure at the injection point and the extent of the connected crack along
-the midline. The white cross marks the inlet. Pressure is a change from the initial
+the midline. Pressure is a change from the initial
 saturated state. Blue lobes indicate local pressure decreases as the solid
 deforms. Both colour scales stay fixed throughout the animation.
 
@@ -127,11 +168,15 @@ injecting fluid into pre-fractured poroelastic rock, see
 
 ## Compressing a 2D foam block
 
+![A frictionless upper platen moves down onto a 12 by 10 mm foam block with a diagonal weak band. The sides are free and the base can slide horizontally except at one pin.](figures/foam_block_loading.svg)
+
+As the upper platen descends by 0.35 mm, the diagonal band yields first.
+The animation pairs the local plastic volume change with the total platen force.
+
 ![Plastic compaction across the deformed foam block and the measured upper-platen reaction versus displacement](figures/foam_2d.gif)
 
 [foam_2d.py](foam_2d.py) compresses a 12 × 10 mm block between frictionless
-platens with free sides. The top moves down by 0.35 mm. A diagonal band has a
-lower initial yield strength, so plastic compaction develops there first. The animation
+platens with free sides. The animation
 shows the actual deformed outline and colours each triangle by its plastic
 volume compaction at small strain. The right panel sums the vertical nodal
 reactions at the upper platen and plots their compressive magnitude against
@@ -153,6 +198,11 @@ Its compaction field describes plastic deformation, and the largest sampled
 force is not automatically a failure load.
 
 ## Hydrostatic loading and unloading at one point
+
+![Equal inward pressures compress a representative material point in all three directions. The volumetric strain increases to 4% before unloading to zero pressure.](figures/foam_point_loading.svg)
+
+Follow the unloading branch down to zero pressure. Its intercept on the
+horizontal axis gives the permanent volume compression.
 
 ![Pressure versus volume compression during loading and unloading](figures/foam.png)
 

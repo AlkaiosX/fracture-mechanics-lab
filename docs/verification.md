@@ -145,6 +145,28 @@ published forces and paths. [Miehe et al., Figs. 6–10](https://doi.org/10.1016
 | How should propagation be compared? | Use the full damage field and the furthest x reached by its seed-connected component at d ≥ 0.8. This coordinate measures projected reach. Measure changes from the relaxed zero-load field. For a converged peak or path, vary mesh and load increments separately at fixed ℓ. |
 | Can the runs be repeated? | Each run exports its physical grid, displacement, damage, accepted grip travel, reactions, solver diagnostics and software provenance. The two-step quick case checks the implementation at small load. Comparison with an independently measured crack path remains open. |
 
+#### Histories shown in the README
+
+The four plotted histories use 48 × 48 quadrilaterals, ℓ = 0.04 mm and 36
+equal grip increments. Each contains the unloaded state and all 36 accepted
+increments. The table gives the largest sampled reaction and the travel at
+that sample. Mesh and step refinement would be needed to estimate a converged
+peak or crack path. [Figure run and numerical exports](https://github.com/AlkaiosX/fracture-mechanics-lab/actions/runs/48532949995)
+
+| Loading | Law | Highest sampled reaction (N) | Grip travel at that sample (µm) | Final travel (µm) |
+|---|---|---:|---:|---:|
+| Mode I | AT1 | 624.3 | 4.75 | 9 |
+| Mode I | AT2 | 596.0 | 4.00 | 9 |
+| Mode II | AT1 | 491.6 | 11.0 | 18 |
+| Mode II | AT2 | 476.4 | 12.5 | 18 |
+
+With the default limit of 160 staggered iterations, the four attempts on
+this grid exhausted the step-bisection allowance near crack growth. The
+gallery run raised the limit to 1,200 and retained the same acceptance
+tolerances. Its most demanding increment used 841 iterations. The metadata
+records the limit and the CSV gives the count for each accepted increment.
+[Initial attempts](https://github.com/AlkaiosX/fracture-mechanics-lab/actions/runs/48532171650)
+
 ### Phase-field checks
 
 At every accepted state require finite fields, `0 <= d <= 1` and
