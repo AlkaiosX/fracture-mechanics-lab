@@ -12,7 +12,7 @@ import numpy as np
 import inplane_fracture as bench
 
 
-def synthetic_response(mode, *, law, n, steps, stroke, ell, intact):
+def synthetic_response(mode, *, law, n, steps, stroke, ell, intact, max_stagger_iterations):
     x = y = np.linspace(0., 1., n + 1)
     travel = np.array([0., stroke / 4, stroke / 2, stroke])
     motion = np.broadcast_to(travel[:, None, None] * y[None, :, None], (len(travel), n + 1, n + 1))
@@ -27,7 +27,7 @@ def synthetic_response(mode, *, law, n, steps, stroke, ell, intact):
     return {
         "parameters": {"mode": mode, "law": law, "n": n, "ell_mm": ell, "steps": steps,
                        "stroke_mm": stroke, "intact": intact},
-        "diagnostics": {"accepted_steps": 3, "rejected_attempts": 1},
+        "diagnostics": {"accepted_steps": 3, "rejected_attempts": 1, "max_iterations": max_stagger_iterations},
         "x_mm": x, "y_mm": y, "travel_mm": travel,
         "displacement_mm": displacement, "damage": damage, "seed_damage": damage[0],
         "top_reaction_n": force, "bottom_reaction_n": -force,
@@ -66,7 +66,8 @@ class InplaneTests(unittest.TestCase):
                 output = Path(tmp) / mode
                 with patch.object(bench, "solve", side_effect=synthetic_response) as solve:
                     bench.main(["--mode", mode, "--quick", "--no-render", "--output", str(output)])
-                solve.assert_called_once_with(mode, law="AT2", n=16, steps=2, stroke=.0002, ell=.04, intact=False)
+                solve.assert_called_once_with(mode, law="AT2", n=16, steps=2, stroke=.0002, ell=.04, intact=False,
+                                              max_stagger_iterations=160)
                 response = np.genfromtxt(output / "response.csv", delimiter=",", names=True)
                 expected = np.array([0., .00005, .0001, .0002])
                 with np.load(output / "fields.npz", allow_pickle=False) as fields:
@@ -90,12 +91,25 @@ class InplaneTests(unittest.TestCase):
                 patch.object(bench, "solve", side_effect=synthetic_response) as solve:
             for mode, law in product(("I", "II"), ("AT1", "AT2")):
                 with self.subTest(mode=mode, law=law):
-                    bench.main(["--mode", mode, "--law", law, "--quick", "--no-render"])
-                    solve.assert_called_with(mode, law=law, n=16, steps=2, stroke=.0002, ell=.04, intact=False)
+                    bench.main(["--mode", mode, "--law", law, "--quick", "--no-render",
+                                "--max-stagger-iterations", "1200"])
+                    solve.assert_called_with(mode, law=law, n=16, steps=2, stroke=.0002, ell=.04, intact=False,
+                                             max_stagger_iterations=1200)
                     name = f"mode_{mode.lower()}" + ("_at1" if law == "AT1" else "")
                     manifest = json.loads((Path("results") / name / "metadata.json").read_text())
                     self.assertEqual(manifest["parameters"]["law"], law)
                     self.assertEqual(manifest["parameters"]["mode"], mode)
+                    self.assertEqual(manifest["diagnostics"]["max_iterations"], 1200)
+
+    def test_invalid_stagger_limit_rejected_at_both_entry_points(self):
+        with patch.object(bench, "solve") as solve, contextlib.redirect_stderr(io.StringIO()):
+            for value in ("0", "-1", "1.5"):
+                with self.subTest(value=value), self.assertRaises(SystemExit):
+                    bench.main(["--mode", "I", "--max-stagger-iterations", value])
+            solve.assert_not_called()
+        for value in (0, -1, 1.5, True):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "max_stagger_iterations"):
+                bench.solve("I", n=16, steps=2, stroke=.0002, ell=.04, max_stagger_iterations=value)
 
     def test_invalid_mesh_rejected_before_solving(self):
         with patch.object(bench, "solve") as solve, contextlib.redirect_stderr(io.StringIO()):

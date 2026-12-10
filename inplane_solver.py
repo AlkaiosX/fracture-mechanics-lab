@@ -56,7 +56,8 @@ def _grid_order(coordinates, n):
     return order
 
 
-def solve(mode, *, n, steps, stroke, ell, intact=False, law="AT2"):
+def solve(mode, *, n, steps, stroke, ell, intact=False, law="AT2",
+          max_stagger_iterations=MAX_ITERATIONS):
     """Return accepted fields, reactions and energies including the unloaded state.
 
     The seed is a diffuse damage obstacle in a continuous displacement mesh.
@@ -70,6 +71,9 @@ def solve(mode, *, n, steps, stroke, ell, intact=False, law="AT2"):
         raise ValueError("n must be an even integer of at least four")
     if isinstance(steps, (bool, np.bool_)) or not isinstance(steps, (int, np.integer)) or steps < 1:
         raise ValueError("steps must be a positive integer")
+    if (isinstance(max_stagger_iterations, (bool, np.bool_))
+            or not isinstance(max_stagger_iterations, (int, np.integer)) or max_stagger_iterations < 1):
+        raise ValueError("max_stagger_iterations must be a positive integer")
     if not all(np.isfinite(value) and value > 0 for value in (stroke, ell)):
         raise ValueError("stroke and ell must be finite and positive in mm")
     if not isinstance(intact, (bool, np.bool_)):
@@ -164,7 +168,7 @@ def solve(mode, *, n, steps, stroke, ell, intact=False, law="AT2"):
         u.assign(accepted_u)
         grip.assign(direction * travel)
         try:
-            for iteration in range(1, MAX_ITERATIONS + 1):
+            for iteration in range(1, max_stagger_iterations + 1):
                 mechanics.solve()
                 projected = 0.
                 if not intact:
@@ -231,7 +235,7 @@ def solve(mode, *, n, steps, stroke, ell, intact=False, law="AT2"):
                        "damage_solver": None if intact else phase_options},
         "diagnostics": {"accepted_steps": len(history["travel_mm"]) - 1,
                         "rejected_attempts": len(rejections), "rejections": rejections,
-                        "max_iterations": MAX_ITERATIONS, "max_halvings": MAX_HALVINGS,
+                        "max_iterations": max_stagger_iterations, "max_halvings": MAX_HALVINGS,
                         "stagger_tolerance": STAGGER_TOL, "vi_tolerance": VI_TOL,
                         "equilibrium_tolerance": EQUILIBRIUM_TOL,
                         "reaction_balance_tolerance_n": BALANCE_TOL_N,

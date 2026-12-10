@@ -6,7 +6,7 @@ import numpy as np
 from scipy import ndimage
 from scipy.interpolate import RegularGridInterpolator
 
-from inplane_solver import solve
+from inplane_solver import MAX_ITERATIONS, solve
 from run_utils import add_common_arguments, new_run_directory, positive_float, positive_int, write_run
 
 
@@ -97,6 +97,8 @@ def main(argv=None):
     parser.add_argument("--intact", action="store_true", help="Use the matched elastic plate with damage fixed at zero")
     parser.add_argument("--n", type=positive_int, help="Even number of elements per side (minimum 4)")
     parser.add_argument("--steps", type=positive_int, help="Number of nominal load increments")
+    parser.add_argument("--max-stagger-iterations", type=positive_int, default=MAX_ITERATIONS,
+                        help="Maximum staggered iterations per attempted increment (default %(default)s)")
     parser.add_argument("--stroke", type=positive_float, help="Final top-grip travel in mm")
     parser.add_argument("--ell", type=positive_float, default=.04, help="Phase-field length scale in mm (default 0.04)")
     args = parser.parse_args(argv)
@@ -115,7 +117,8 @@ def main(argv=None):
         except argparse.ArgumentTypeError as error:
             parser.error(str(error))
 
-    run = solve(args.mode, law=args.law, n=n, steps=steps, stroke=stroke, ell=args.ell, intact=args.intact)
+    run = solve(args.mode, law=args.law, n=n, steps=steps, stroke=stroke, ell=args.ell, intact=args.intact,
+                max_stagger_iterations=args.max_stagger_iterations)
     parameters = {
         **run["parameters"], "quick": args.quick, "element_edge_mm": 1. / n,
         "h_over_ell": 1. / (n * args.ell),
