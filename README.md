@@ -8,6 +8,7 @@ The geometries and material constants are illustrative.
 
 | Example | Model and loading | Implementation | Scope |
 |---|---|---|---|
+| [inplane_fracture.py](inplane_fracture.py) | AT1/AT2 in Mode I opening and Mode II in-plane sliding | Firedrake, plane-strain vector displacement and bounded damage | Two loading directions on the same edge-seeded square |
 | [fracture.py](fracture.py) | AT1/AT2 fracture in anti-plane shear (mode III) | Firedrake, scalar displacement and bounded damage | Crack growth along a weaker seam |
 | [hydraulic_fracture.py](hydraulic_fracture.py) | Plane-strain Biot poroelasticity with hybrid AT2 damage | Firedrake, coupled displacement–pressure and bounded damage | Injection into a diffuse conductive flaw |
 | [foam_2d.py](foam_2d.py) | Plane-strain compression with pressure-sensitive plasticity | NumPy/SciPy finite elements | Small-strain compaction with isotropic hardening |
@@ -15,6 +16,34 @@ The geometries and material constants are illustrative.
 
 [Run the examples](#run-locally) · [Environment](docs/environment.md) ·
 [Verification](docs/verification.md) · [Research roadmap](docs/roadmap.md)
+
+## Opening and sliding an edge crack
+
+The two in-plane benchmarks share a 1 mm square plate. A horizontal damaged
+zone extends from the left edge to the centre. The lower grip is fixed. In
+**Mode I**, the upper grip moves upwards and opens the flaw. In **Mode II**,
+it moves to the right, sliding the upper material relative to the lower
+material. The damage field can evolve across the full plate and a growing
+crack can turn under shear. The mode names describe the applied loading.
+
+```sh
+OMP_NUM_THREADS=1 python inplane_fracture.py --mode I  --output results/mode_I
+OMP_NUM_THREADS=1 python inplane_fracture.py --mode II --output results/mode_II
+```
+
+Both commands use AT2 by default. To compare fracture laws under the same
+loading, repeat either command with `--law AT1` and a fresh output directory.
+
+Each run pairs the damage map with the reaction along the loading direction.
+The numerical output includes both displacement components, opening and
+sliding across a 0.10 mm gauge spanning the flaw, and the furthest horizontal
+reach of the connected damaged zone. Add `--intact` with a fresh output path
+for the same loading on the undamaged plate, or `--quick --no-render` for two
+small load increments. The benchmark geometry and loading draw on the
+single-edge-notched examples in §§5.1–5.2 of Miehe, Hofacker and Welschinger.
+The [verification record](docs/verification.md#in-plane-opening-and-sliding)
+describes the diffuse seed, constitutive choices and comparison criteria.
+[Original tension and shear benchmarks](https://doi.org/10.1016/j.cma.2010.04.011)
 
 ## A crack advancing in anti-plane shear
 
@@ -159,7 +188,7 @@ OMP_NUM_THREADS=1 python hydraulic_fracture.py --output results/hydraulic_fractu
 
 ### Short runs and numerical output
 
-Use `--no-render` to save numerical results without making a figure. The three
+Use `--no-render` to save numerical results without making a figure. The
 spatial examples also accept `--quick` for a reduced smoke run:
 
 ```sh

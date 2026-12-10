@@ -35,7 +35,7 @@ verification results belong in [verification.md](verification.md).
 
 ## Firedrake examples
 
-`fracture.py` and `hydraulic_fracture.py` require a working Firedrake
+`inplane_fracture.py`, `fracture.py` and `hydraulic_fracture.py` require a working Firedrake
 installation. Follow the [official installation guide](https://www.firedrakeproject.org/install.html)
 for compatible system libraries, PETSc and Python packages. Installing the
 lightweight requirements alone does not install this compiled stack.
@@ -43,7 +43,7 @@ lightweight requirements alone does not install this compiled stack.
 Use real-valued PETSc with a working sparse direct solver. The hydraulic
 example explicitly requests MUMPS. Check the Firedrake installation using
 `firedrake-check` when its optional checking dependencies are installed.
-Both examples intentionally run in serial.
+These examples run in serial.
 
 Preserve the dependency versions selected by the Firedrake installation;
 do not force the lightweight NumPy/SciPy pins over its dependency constraints.
@@ -79,6 +79,8 @@ configuration, so a `--quick` run can be distinguished from the defaults.
 | `foam.py`: `response.csv` | Volume strain, pressure in MPa, plastic volume strain and branch (`0` loading, `1` unloading) |
 | `foam_2d.py`: `response.csv` | Downward displacement in mm and compressive reaction in N |
 | `foam_2d.py`: `fields.npz` | Platen travel, force, deformed nodal coordinates, plastic volume compaction and cell connectivity |
+| `inplane_fracture.py`: `response.csv` | Accepted grip travel, reactions in N, finite-gauge opening and sliding in mm, connected damage extent and residuals |
+| `inplane_fracture.py`: `fields.npz` | Full-square `x_mm`, `y_mm`, accepted `travel_mm`, damage and in-plane `displacement_mm` ordered by load, y, x and (for displacement) component x/y |
 | `fracture.py`: `at1_response.csv`, `at2_response.csv` | Accepted relative grip displacement, reaction and connected crack-front location for each law |
 | `fracture.py`: `at1_diagnostics.csv`, `at2_diagnostics.csv` | Iteration and residual checks, energies, work and reaction balance |
 | `fracture.py`: `fields.npz` | Dimensionless nodal coordinates `x` and `y`, AT1/AT2 damage fields and each law's displacement history |
