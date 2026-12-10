@@ -1,0 +1,51 @@
+% Title: Constant-rate injection into a saturated panel
+% Description: An eight by four millimetre plane-strain panel has a horizontal central flaw with a seed half-length of 0.65 millimetres. A distributed Gaussian source injects fluid at the centre. The exterior is sealed and traction-free. By symmetry, the computation covers the shaded upper-right quarter.
+\documentclass[11pt]{article}
+\usepackage[paperwidth=148mm,paperheight=63mm,margin=4mm,noheadfoot]{geometry}
+\input{loading-style.tex}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \path[use as bounding box] (0,0.40) rectangle (13.82,5.75);
+  \node[anchor=base west,inner sep=0pt,font=\Large\bfseries] at (0.04,5.38) {Hydraulic fracture};
+  \node[anchor=base west,inner sep=0pt,font=\large\itshape] at (4.92,5.38) {Constant-rate injection};
+  \node[anchor=base east,inner sep=0pt,font=\small] at (13.77,5.38) {Plane strain};
+  \draw[extension] (0.04,5.08) -- (13.77,5.08);
+
+  % Both axes use the same scale. The full panel is reconstructed by reflection.
+  \begin{scope}[shift={(4.40,2.77)},x=0.87cm,y=0.87cm]
+    \fill[arm] (-4,-2) rectangle (4,2);
+    \fill[grip!12!arm] (0,0) rectangle (4,2);
+    \draw[construction!60,dashed,thin] (-4,0) -- (4,0) (0,-2) -- (0,2);
+    \draw[ink,line width=0.85pt] (-4,-2) rectangle (4,2);
+    \node[text=grip,labeltext] at (2.05,1.30) {Modelled quarter};
+
+    \foreach \width/\strength in {8/14,6/25,4/42,2.5/67,1/100}
+      \draw[seam!\strength!arm,line width=\width pt] (-0.65,0) -- (0.65,0);
+    \foreach \radius/\strength in {0.17/16,0.12/32,0.075/60,0.036/100}
+      \fill[grip,opacity=\strength/100] (0,0) circle[radius=\radius cm];
+
+    \foreach \x in {-4,4}
+      \draw[extension] (\x,-2.05) -- (\x,-2.55);
+    \draw[dimension] (-4,-2.48) -- (4,-2.48)
+      node[midway,fill=white,inner xsep=4pt,font=\small] {$8\,\mathrm{mm}$};
+    \foreach \y in {-2,2}
+      \draw[extension] (-4.05,\y) -- (-4.53,\y);
+    \draw[dimension] (-4.45,-2) -- (-4.45,2)
+      node[midway,fill=white,rotate=90,inner xsep=3pt,font=\small] {$4\,\mathrm{mm}$};
+  \end{scope}
+
+  \draw[leader] (7.88,4.23) -- (8.18,4.51) -- (8.48,4.51);
+  \node[anchor=west,labeltext] at (8.50,4.51) {Sealed, traction-free exterior};
+
+  \draw[leader] (4.46,2.82) -- (5.18,3.35) -- (8.48,3.35);
+  \node[text=grip,anchor=west,labeltext] at (8.50,3.35) {Gaussian fluid source};
+  \node[anchor=west,labeltext] at (8.50,2.91) {$Q=0.024\,\mathrm{mm^2/s}$};
+  \node[anchor=west,font=\footnotesize,inner sep=1.5pt] at (8.50,2.49)
+    {Full-panel rate per unit thickness};
+
+  \draw[leader] (4.93,2.73) -- (5.64,1.74) -- (8.48,1.74);
+  \node[anchor=west,labeltext] at (8.50,1.74) {Conductive seed};
+  \node[anchor=west,labeltext] at (8.50,1.30) {Half-length $a_0=0.65\,\mathrm{mm}$};
+\end{tikzpicture}
+\end{document}

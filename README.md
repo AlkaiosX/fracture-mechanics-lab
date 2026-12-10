@@ -217,6 +217,10 @@ law. Shear loading, tension and densification are outside its scope.
 
 ## Run locally
 
+The [TikZ sources](figures/tikz) share a style file for all five loading schematics.
+With Tectonic and Poppler installed, run `python3 figures/tikz/render.py` from
+the repository root to rebuild the SVGs.
+
 ### Foam examples
 
 Create an isolated Python environment and install the lightweight dependencies:

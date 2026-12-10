@@ -1,0 +1,65 @@
+% Title: Mode I opening and Mode II in-plane sliding
+% Description: Two identical undeformed one-millimetre square plates have a horizontal diffuse damage seed running from the middle of the left edge to the centre. The lower edges are fixed and the sides are traction-free. The top grip moves up in Mode I and right in Mode II, with the other displacement component held at zero.
+\documentclass[11pt]{article}
+\usepackage[paperwidth=148mm,paperheight=89mm,margin=4mm,noheadfoot]{geometry}
+\input{loading-style.tex}
+
+\begin{document}
+\begin{tikzpicture}[x=4cm,y=4cm,load/.style={->,>=stealth,grip,line width=1.1pt}]
+  \path[use as bounding box] (0,-0.43) rectangle (3.45,1.56);
+
+  \node[anchor=base west,inner sep=0pt,font=\Large\bfseries] at (0.01,1.46) {Mode I};
+  \node[anchor=base west,inner sep=0pt,font=\large\itshape] at (0.57,1.46) {Opening};
+  \node[anchor=base west,inner sep=0pt,font=\Large\bfseries] at (1.81,1.46) {Mode II};
+  \node[anchor=base west,inner sep=0pt,font=\large\itshape] at (2.47,1.46) {In-plane sliding};
+  \draw[extension] (0.01,1.38) -- (3.44,1.38);
+
+  % Each square spans one unit in x and y, with physical coordinates in mm.
+  \foreach \origin/\mode in {0.39/1,2.19/2} {
+    \begin{scope}[shift={(\origin,0)}]
+      \fill[arm] (0,0) rectangle (1,1);
+      % The nested strokes show the diffuse starter rather than a cut in the mesh.
+      \begin{scope}
+        \clip (0,0) rectangle (1,1);
+        \foreach \width/\strength in {8/14,6/25,4/42,2.5/67,1/100}
+          \draw[seam!\strength!arm,line width=\width pt] (0,0.5) -- (0.5,0.5);
+      \end{scope}
+      \draw[ink,line width=0.85pt] (0,0) rectangle (1,1);
+      \draw[grip,line width=2pt] (0,1) -- (1,1);
+
+      \foreach \k in {1,...,20}
+        \draw[construction,thin] ({\k/20},0) -- ++(-0.035,-0.045);
+      \draw[ink,line width=1.25pt] (0,0) -- (1,0);
+
+      \foreach \x in {0,0.5}
+        \draw[extension] (\x,0.535) -- (\x,0.665);
+      \draw[dimension] (0,0.63) -- (0.5,0.63)
+         node[midway,above=1pt,labeltext] {$a_0=0.5\,\mathrm{mm}$};
+      \draw[leader] (0.42,0.475) -- (0.61,0.31);
+      \node[anchor=north,labeltext] at (0.61,0.32) {Diffuse seed};
+
+      \foreach \y in {0,1}
+        \draw[extension] (-0.03,\y) -- (-0.205,\y);
+      \draw[dimension] (-0.16,0) -- (-0.16,1)
+         node[midway,above=1pt,sloped,labeltext] {$1\,\mathrm{mm}$};
+      \foreach \x in {0,1}
+        \draw[extension] (\x,-0.055) -- (\x,-0.18);
+      \draw[dimension] (0,-0.145) -- (1,-0.145)
+         node[midway,fill=white,inner xsep=4pt,font=\small] {$1\,\mathrm{mm}$};
+
+      \ifnum\mode=1
+        \foreach \x in {0.20,0.50,0.80}
+          \draw[load] (\x,1.025) -- (\x,1.18);
+        \node[text=grip,labeltext,font=\normalsize] at (0.50,1.28) {$(u_x,u_y)=(0,\Delta)$};
+      \else
+        \draw[load] (0.28,1.10) -- (0.72,1.10);
+        \node[text=grip,labeltext,font=\normalsize] at (0.50,1.28) {$(u_x,u_y)=(\Delta,0)$};
+      \fi
+    \end{scope}
+  }
+
+  \draw[extension] (0.01,-0.25) -- (3.44,-0.25);
+  \node[anchor=west,labeltext,font=\normalsize] at (0,-0.36) {Fixed lower grips \enspace $(u_x,u_y)=(0,0)$};
+  \node[anchor=east,labeltext] at (3.45,-0.36) {Traction-free sides};
+\end{tikzpicture}
+\end{document}
