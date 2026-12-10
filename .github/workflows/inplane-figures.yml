@@ -41,7 +41,7 @@ jobs:
           if-no-files-found: error
 
   render:
-    name: Draw damage fields and reaction curves
+    name: Animate damage fields and reaction curves
     needs: solve
     runs-on: ubuntu-latest
     steps:
@@ -59,6 +59,8 @@ jobs:
           path: artifacts
       - name: Render matched AT1 and AT2 histories
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
           python -m pip install -r requirements-light.txt
           for mode in I II; do
             mkdir -p "results/mode_$mode"

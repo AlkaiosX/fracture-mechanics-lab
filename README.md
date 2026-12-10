@@ -8,8 +8,8 @@ The geometries and material constants are illustrative.
 
 | Loading and results | What to look for | Implementation |
 |---|---|---|
-| [Mode I · opening](#opening-and-sliding-an-edge-crack) | [Damage and vertical grip reaction for AT1 and AT2](#mode-i-opening) | [Firedrake · plane strain](inplane_fracture.py) |
-| [Mode II · in-plane sliding](#opening-and-sliding-an-edge-crack) | [Damage and horizontal grip reaction for both laws](#mode-ii-in-plane-sliding) | [Firedrake · plane strain](inplane_fracture.py) |
+| [Mode I · opening](#mode-i-opening) | Damage and vertical grip reaction for AT1 and AT2 | [Firedrake · plane strain](inplane_fracture.py) |
+| [Mode II · in-plane sliding](#mode-ii-in-plane-sliding) | Damage and horizontal grip reaction for both laws | [Firedrake · plane strain](inplane_fracture.py) |
 | [Mode III · anti-plane shear](#a-crack-advancing-in-anti-plane-shear) | Crack advance along the seam and the force on the moving grip | [Firedrake · anti-plane](fracture.py) |
 | [Hydraulic fracture](#hydraulic-fracture-under-constant-rate-injection) | Pore pressure, damage and crack half-length during injection | [Firedrake · Biot and AT2](hydraulic_fracture.py) |
 | [Foam block](#compressing-a-2d-foam-block) | Where the block compacts and how much force the platen carries | [NumPy/SciPy · plane strain](foam_2d.py) |
@@ -31,30 +31,33 @@ crack can turn under shear. The mode names describe the applied loading.
 
 ### Mode I opening
 
-![Mode I at 9 µm of grip travel. Both damage bands extend horizontally across the plate. The vertical grip reaction peaks and then falls for each law.](figures/inplane_mode_i.png)
+https://github.com/user-attachments/assets/d17e6dcb-aebb-453c-a39e-dacfe43ca9ee
 
 The starter extends horizontally to the opposite edge. The highest sampled
 vertical reactions are 624 N for AT1 and 596 N for AT2.
+[Mode I video file (MP4)](figures/inplane_mode_i.mp4)
 
 ### Mode II in-plane sliding
 
-![Mode II at 18 µm of grip travel. The seed-connected band turns down towards the lower-right corner under both laws. The plot follows the horizontal reaction.](figures/inplane_mode_ii.png)
+https://github.com/user-attachments/assets/20f5d503-0363-48c7-8141-9aebfa68e093
 
 With the upper grip moving right, the band turns down towards the lower-right
 corner. The highest sampled horizontal reactions are 492 N for AT1 and
-476 N for AT2.
+476 N for AT2. [Mode II video file (MP4)](figures/inplane_mode_ii.mp4)
 
-Both figures use the same damage scale, from 0 (intact) to 1 (fully damaged).
-The markers on the force curves locate the grip travel shown in the maps.
+Each video starts with the unloaded plate and shows all 36 accepted grip
+increments. The markers follow the grip reaction at the displacement shown
+in each frame. Both videos use the same damage scale, from 0 (intact) to 1
+(fully damaged).
 These are illustrative results on one 48 × 48 grid with a phase-field length
 of 0.04 mm. [Firedrake run, fields and reaction histories](https://github.com/AlkaiosX/fracture-mechanics-lab/actions/runs/48532949995)
 
 <details>
-<summary>Reproduce the two in-plane figures</summary>
+<summary>Reproduce the two in-plane videos</summary>
 
 From the repository root, run the four histories in a Firedrake environment,
-then plot the exported data. Each law uses the same grid and loading schedule
-as its counterpart.
+then render the exported data with Matplotlib and FFmpeg (H.264 encoder).
+Each law uses the same grid and loading schedule as its counterpart.
 
 ```sh
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
