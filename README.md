@@ -31,32 +31,31 @@ crack can turn under shear. The mode names describe the applied loading.
 
 ### Mode I opening
 
-https://github.com/user-attachments/assets/d17e6dcb-aebb-453c-a39e-dacfe43ca9ee
+![Mode I opening. The AT1 and AT2 damage bands advance horizontally as the vertical grip reaction rises and drops.](figures/inplane_mode_i.gif)
 
 The starter extends horizontally to the opposite edge. The highest sampled
 vertical reactions are 624 N for AT1 and 596 N for AT2.
-[Mode I video file (MP4)](figures/inplane_mode_i.mp4)
 
 ### Mode II in-plane sliding
 
-https://github.com/user-attachments/assets/20f5d503-0363-48c7-8141-9aebfa68e093
+![Mode II sliding. The AT1 and AT2 damage bands turn towards the lower-right corner as the horizontal grip reaction evolves.](figures/inplane_mode_ii.gif)
 
 With the upper grip moving right, the band turns down towards the lower-right
 corner. The highest sampled horizontal reactions are 492 N for AT1 and
-476 N for AT2. [Mode II video file (MP4)](figures/inplane_mode_ii.mp4)
+476 N for AT2.
 
-Each video starts with the unloaded plate and shows all 36 accepted grip
+Each animation starts with the unloaded plate and shows all 36 accepted grip
 increments. The markers follow the grip reaction at the displacement shown
-in each frame. Both videos use the same damage scale, from 0 (intact) to 1
+in each frame. Both animations use the same damage scale, from 0 (intact) to 1
 (fully damaged).
 These are illustrative results on one 48 × 48 grid with a phase-field length
 of 0.04 mm. [Firedrake run, fields and reaction histories](https://github.com/AlkaiosX/fracture-mechanics-lab/actions/runs/48532949995)
 
 <details>
-<summary>Reproduce the two in-plane videos</summary>
+<summary>Reproduce the two in-plane GIFs</summary>
 
 From the repository root, run the four histories in a Firedrake environment,
-then render the exported data with Matplotlib and FFmpeg (H.264 encoder).
+then render the exported data with Matplotlib and Pillow.
 Each law uses the same grid and loading schedule as its counterpart.
 
 ```sh

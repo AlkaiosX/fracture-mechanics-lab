@@ -2,14 +2,13 @@
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.animation import FFMpegWriter
+from matplotlib.animation import PillowWriter
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.ticker import MaxNLocator
 import numpy as np
@@ -102,10 +101,9 @@ def render(mode, root, output):
         fig.canvas.draw()
         fig.set_layout_engine("none")
         with TemporaryDirectory(dir=output) as temp:
-            mp4 = Path(temp) / f"{stem}.mp4"
-            writer = FFMpegWriter(fps=5, codec="libx264",
-                                  extra_args=["-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart"])
-            with writer.saving(fig, mp4, dpi=120):
+            gif = Path(temp) / f"{stem}.gif"
+            writer = PillowWriter(fps=5)
+            with writer.saving(fig, gif, dpi=100):
                 for i, current in enumerate(travel_um):
                     title.set_text(f"Mode {mode} {heading}   ·   Grip travel {current:.2f} µm")
                     for field, grid, damage, centres, curve, marker, reaction in panels:
@@ -113,7 +111,7 @@ def render(mode, root, output):
                         curve.set_data(travel_um[:i + 1], reaction[:i + 1])
                         marker.set_data([current], [reaction[i]])
                     writer.grab_frame()
-            mp4.replace(output / mp4.name)
+            gif.replace(output / gif.name)
     finally:
         plt.close(fig)
 
@@ -121,12 +119,9 @@ def render(mode, root, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runs", type=Path, help="Parent of mode_I/at1, mode_I/at2, etc.")
-    parser.add_argument("output", type=Path, help="Destination for the MP4 videos")
+    parser.add_argument("output", type=Path, help="Destination for the animated GIFs")
     parser.add_argument("--mode", choices=["I", "II"], help="Render only the specified mode")
     args = parser.parse_args()
-    plt.rcParams["animation.ffmpeg_path"] = os.environ.get("FFMPEG_BINARY", plt.rcParams["animation.ffmpeg_path"])
-    if not FFMpegWriter.isAvailable():
-        parser.error("FFmpeg is required. Install it on PATH or set FFMPEG_BINARY to the ffmpeg executable.")
     args.output.mkdir(parents=True, exist_ok=True)
     plt.rcParams.update({
         "font.size": 11, "axes.titlesize": 13, "axes.titleweight": "bold",
