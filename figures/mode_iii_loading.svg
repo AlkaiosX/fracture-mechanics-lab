@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 370" width="880" height="370"
+     role="img" aria-labelledby="title description">
+  <title id="title">Mode III anti-plane shear of a slit strip</title>
+  <desc id="description">A strip of length 3 and height 1.2 has a traction-free slit of
+    length 0.55 centred on its left edge. The upper left grip moves towards the viewer
+    and the lower left grip moves away by the same amount. The shaded horizontal band
+    indicates the weaker material seam. Lengths are in normalised units.</desc>
+  <defs>
+    <linearGradient id="toughness" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0" stop-color="#eaf0ef"/>
+      <stop offset=".31" stop-color="#eaf0ef"/>
+      <stop offset=".43" stop-color="#f0ddca"/>
+      <stop offset=".5" stop-color="#dfae89"/>
+      <stop offset=".57" stop-color="#f0ddca"/>
+      <stop offset=".69" stop-color="#eaf0ef"/>
+      <stop offset="1" stop-color="#eaf0ef"/>
+    </linearGradient>
+    <g id="towards">
+      <circle r="10" fill="#fbfaf7" stroke="#146b70" stroke-width="2.4"/>
+      <circle r="3.3" fill="#146b70"/>
+    </g>
+    <g id="away" fill="none" stroke="#146b70" stroke-width="2.4">
+      <circle r="10" fill="#fbfaf7"/>
+      <path d="M-4-4L4 4M-4 4L4-4"/>
+    </g>
+  </defs>
+  <rect width="880" height="370" rx="8" fill="#fbfaf7"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#243b43">
+    <text x="36" y="51" font-size="31" font-weight="bold">Mode III</text>
+    <text x="181" y="50" font-size="23">Anti-plane shear</text>
+    <text x="36" y="81" font-size="17" fill="#3c545a">Opposing grips at the mouth of an edge slit</text>
+    <path d="M548 107v224" stroke="#cdd6d4"/>
+
+    <!-- The full strip is shown to scale. The solver uses the upper half. -->
+    <rect x="106" y="123" width="405" height="162" fill="url(#toughness)"
+          stroke="#344950" stroke-width="2"/>
+    <path d="M106 123v77M106 208v77" stroke="#146b70" stroke-width="6"/>
+    <path d="M103 204h77.25" fill="none" stroke="#fbfaf7" stroke-width="6"/>
+    <path d="M103 204h77.25" fill="none" stroke="#633b2c" stroke-width="2.5"/>
+    <g xmlns:xlink="http://www.w3.org/1999/xlink">
+      <use xlink:href="#towards" x="106" y="162"/>
+      <use xlink:href="#away" x="106" y="246"/>
+    </g>
+    <g fill="none" stroke="#78868a" stroke-width="1.2">
+      <path d="M55 123h23M55 285h23M63 123v162M59 127l8-8M59 289l8-8"/>
+      <path d="M106 294v20M511 294v20M106 307h405M102 311l8-8M507 311l8-8"/>
+      <path d="M106 212v18M180.25 212v18M106 224h74.25M102 228l8-8M176.25 228l8-8"/>
+    </g>
+    <g fill="#41545a" font-size="16" text-anchor="middle">
+      <text transform="translate(49 204) rotate(-90)" y="0">1.2</text>
+      <text x="308.5" y="332">3.0</text>
+      <text x="148" y="247">0.55</text>
+    </g>
+
+    <g font-size="19" font-weight="bold">
+      <text x="573" y="137">Left-edge grip motion</text>
+      <text x="573" y="260">Material and slit</text>
+    </g>
+    <g xmlns:xlink="http://www.w3.org/1999/xlink">
+      <use xlink:href="#towards" x="585" y="166"/>
+      <use xlink:href="#away" x="585" y="200"/>
+    </g>
+    <g font-size="17" fill="#3c545a">
+      <text x="609" y="172">+Δ/2 towards the viewer</text>
+      <text x="609" y="206">−Δ/2 away from the viewer</text>
+      <text x="619" y="290">Lower-toughness seam</text>
+      <text x="619" y="320">Traction-free slit</text>
+    </g>
+    <path d="M574 284h31" stroke="#dfae89" stroke-width="9"/>
+    <path d="M574 314h31" stroke="#633b2c" stroke-width="2.5"/>
+    <text x="36" y="353" font-size="15" fill="#52656a">Lengths in normalised units</text>
+  </g>
+</svg>

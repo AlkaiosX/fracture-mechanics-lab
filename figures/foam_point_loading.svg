@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="420" viewBox="0 0 880 420"
+     role="img" aria-labelledby="title description">
+  <title id="title">Hydrostatic loading and unloading of one foam material point</title>
+  <desc id="description">Inward arrows normal to the three visible faces of a representative
+    cube indicate equal compressive pressure on all six faces. Volume compression is increased
+    to 4% and then reduced until the pressure reaches zero. The point retains plastic compaction.</desc>
+  <defs>
+    <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="14"
+            refX="12" refY="7" orient="auto" viewBox="0 0 16 14">
+      <path d="M0 0l13 7-13 7 3-7z" fill="#146b70"/>
+    </marker>
+  </defs>
+  <rect width="880" height="420" rx="8" fill="#fbfaf7"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#243b43">
+    <text x="36" y="51" font-weight="bold" font-size="31">Hydrostatic foam</text>
+    <text x="36" y="80" fill="#3c545a" font-size="18">Compression and unloading at a single material point</text>
+    <path d="M474 104v270" fill="none" stroke="#cdd6d4"/>
+
+    <g stroke="#344950" stroke-width="2" stroke-linejoin="round">
+      <path d="M245 125l89 48-89 48-89-48z" fill="#f3f5ef"/>
+      <path d="M156 173l89 48v99l-89-48z" fill="#eaf0ef"/>
+      <path d="M245 221l89-48v99l-89 48z" fill="#d2dfdd"/>
+    </g>
+    <!-- The hidden opposing faces carry the same inward pressure as the visible faces. -->
+    <g fill="none" stroke="#146b70" stroke-width="4" marker-end="url(#arrow)">
+      <path d="M245 105v62"/><path d="M105 297l86-46"/><path d="M385 297l-86-46"/>
+    </g>
+    <text x="245" y="369" font-size="17" text-anchor="middle" fill="#3c545a">Equal pressure on all six faces</text>
+
+    <g font-size="20" font-weight="bold">
+      <text x="504" y="147">Load to 4% volume compression</text>
+      <text x="504" y="261">Unload to zero pressure</text>
+    </g>
+    <g font-size="17" fill="#3c545a">
+      <text x="504" y="176">Plastic compaction begins when the</text>
+      <text x="504" y="200">pressure reaches 0.40 MPa.</text>
+      <text x="504" y="290">Only the elastic volume change recovers.</text>
+      <text x="504" y="314">The remaining compaction is permanent.</text>
+    </g>
+  </g>
+</svg>

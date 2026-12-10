@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="420" viewBox="0 0 880 420"
+     role="img" aria-labelledby="title description">
+  <title id="title">Plane-strain compression of a crushable-foam block</title>
+  <desc id="description">A 12 mm wide, 10 mm tall foam block is compressed between frictionless
+    platens. The top moves down 0.35 mm and the bottom stays at its original height. Only the
+    lower left corner is pinned horizontally. The sides carry no traction. A prescribed
+    diagonal band rises from left to right and reduces initial yield strength by up to 40%.</desc>
+  <defs>
+    <!-- The centre of the Gaussian strength reduction follows y = 5 + 0.25 (x - 6) mm. -->
+    <linearGradient id="band" gradientUnits="userSpaceOnUse" x1="253" y1="201" x2="273" y2="281">
+      <stop stop-color="#eaf0ef"/>
+      <stop offset=".18" stop-color="#e6e9e3"/>
+      <stop offset=".33" stop-color="#e3c9b6"/>
+      <stop offset=".5" stop-color="#cc9677"/>
+      <stop offset=".67" stop-color="#e3c9b6"/>
+      <stop offset=".82" stop-color="#e6e9e3"/>
+      <stop offset="1" stop-color="#eaf0ef"/>
+    </linearGradient>
+    <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="12"
+            refX="10" refY="6" orient="auto" viewBox="0 0 13 12">
+      <path d="M0 0l11 6-11 6 2-6z" fill="#146b70"/>
+    </marker>
+  </defs>
+  <rect width="880" height="420" rx="8" fill="#fbfaf7"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#243b43">
+    <text x="36" y="51" font-weight="bold" font-size="31">Foam block</text>
+    <text x="36" y="80" fill="#3c545a" font-size="18">Plane-strain compression between sliding platens</text>
+    <path d="M474 104v270" fill="none" stroke="#cdd6d4"/>
+
+    <!-- The specimen extent is 240 by 200 pixels (20 pixels per millimetre). -->
+    <rect x="143" y="141" width="240" height="200" fill="url(#band)" stroke="#344950" stroke-width="2"/>
+    <g fill="none" stroke="#146b70" stroke-width="3.5" marker-end="url(#arrow)">
+      <path d="M173 102v30"/><path d="M263 102v30"/><path d="M353 102v30"/>
+    </g>
+    <path d="M131 139h264" fill="none" stroke="#146b70" stroke-width="5"/>
+    <path d="M131 344h264" fill="none" stroke="#344950" stroke-width="5"/>
+    <circle cx="143" cy="341" r="5" fill="#243b43" stroke="#fbfaf7" stroke-width="1.5"/>
+    <!-- Overall dimensions refer to the unloaded specimen. -->
+    <g fill="none" stroke="#78868a" stroke-width="1.2">
+      <path d="M94 141h32M94 341h32M103 141v200M99 145l8-8M99 345l8-8"/>
+      <path d="M143 356v24M383 356v24M143 372h240M139 376l8-8M379 376l8-8"/>
+    </g>
+    <g font-size="17" text-anchor="middle" fill="#41545a">
+      <text x="263" y="397">12 mm</text>
+      <text transform="translate(89 241) rotate(-90)">10 mm</text>
+    </g>
+
+    <g font-size="20" font-weight="bold">
+      <text x="504" y="136">Platen motion</text>
+      <text x="504" y="219">Weak band</text>
+      <text x="504" y="302">Restraints</text>
+    </g>
+    <g font-size="17" fill="#3c545a">
+      <text x="504" y="162">Top travels 0.35 mm down. Both platens</text>
+      <text x="504" y="185">allow lateral slip.</text>
+      <text x="504" y="245">Initial yield strength drops by 40% at</text>
+      <text x="504" y="268">the band centre. Stiffness is uniform.</text>
+      <text x="504" y="328">The bottom stays at a fixed height.</text>
+      <text x="504" y="351">The dot marks the single horizontal pin.</text>
+      <text x="504" y="374">Both sides are traction-free.</text>
+    </g>
+  </g>
+</svg>

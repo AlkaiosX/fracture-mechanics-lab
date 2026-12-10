@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 388" width="880" height="388"
+     role="img" aria-labelledby="title description">
+  <title id="title">Constant-rate injection into a saturated panel</title>
+  <desc id="description">An eight by four millimetre plane-strain panel has a horizontal
+    central flaw with a seed half-length of 0.65 millimetres. A distributed Gaussian
+    source injects fluid at the centre. The exterior is sealed and traction-free.
+    By symmetry, the computation covers the shaded upper-right quarter.</desc>
+  <defs>
+    <radialGradient id="source">
+      <stop offset="0" stop-color="#146b70"/>
+      <stop offset=".4" stop-color="#297f81" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#6ba6a2" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="880" height="388" rx="8" fill="#fbfaf7"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#243b43">
+    <text x="36" y="51" font-size="31" font-weight="bold">Hydraulic fracture</text>
+    <text x="36" y="81" font-size="17" fill="#3c545a">Constant-rate injection into a central flaw</text>
+    <path d="M548 107v228" stroke="#cdd6d4"/>
+
+    <!-- Full panel. The seed occupies 1.30 mm of the 8 mm width. -->
+    <rect x="87" y="112" width="426" height="213" fill="#eaf0ef"/>
+    <rect x="300" y="112" width="213" height="106.5" fill="#cee4e0"/>
+    <rect x="87" y="112" width="426" height="213" fill="none" stroke="#344950" stroke-width="2"/>
+    <path d="M300 112v213M87 218.5h426" fill="none" stroke="#627c80"
+          stroke-width="1.4" stroke-dasharray="7 5"/>
+    <g fill="none" stroke-linecap="round">
+      <path d="M265.39 218.5h69.22" stroke="#ecd5c2" stroke-width="17"/>
+      <path d="M265.39 218.5h69.22" stroke="#e2ac89" stroke-width="9"/>
+      <path d="M265.39 218.5h69.22" stroke="#9e4f2e" stroke-width="3"/>
+    </g>
+    <circle cx="300" cy="218.5" r="15" fill="url(#source)"/>
+    <circle cx="300" cy="218.5" r="4.3" fill="#146b70" stroke="#fff" stroke-width="1.6"/>
+    <g font-size="16" fill="#37565b" text-anchor="middle">
+      <text x="406" y="161">Modelled quarter</text>
+    </g>
+    <g fill="none" stroke="#78868a" stroke-width="1.2">
+      <path d="M49 112h23M49 325h23M57 112v213M53 116l8-8M53 329l8-8"/>
+      <path d="M87 334v21M513 334v21M87 348h426M83 352l8-8M509 352l8-8"/>
+    </g>
+    <g fill="#41545a" font-size="16" text-anchor="middle">
+      <text transform="translate(44 218.5) rotate(-90)" y="0">4 mm</text>
+      <text x="300" y="373">8 mm</text>
+    </g>
+
+    <circle cx="582" cy="128" r="9" fill="url(#source)"/>
+    <circle cx="582" cy="128" r="3" fill="#146b70"/>
+    <path d="M573 212h19" stroke="#e2ac89" stroke-width="8" stroke-linecap="round"/>
+    <path d="M573 212h19" stroke="#9e4f2e" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M572 278h21" stroke="#344950" stroke-width="2"/>
+    <g font-size="19" font-weight="bold">
+      <text x="606" y="134">Gaussian fluid source</text>
+      <text x="606" y="218">Conductive seed</text>
+      <text x="606" y="284">Outer boundary</text>
+    </g>
+    <g font-size="17" fill="#3c545a">
+      <text x="606" y="158">0.024 mm²/s per unit thickness</text>
+      <text x="606" y="181">across the full panel</text>
+      <text x="606" y="242">Half-length 0.65 mm</text>
+      <text x="606" y="308">Sealed and traction-free</text>
+    </g>
+  </g>
+</svg>
