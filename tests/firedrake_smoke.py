@@ -151,6 +151,103 @@ def check_poroelasticity(output):
     }
 
 
+def check_seeded_plate(output, mode, law, n, stroke, metadata):
+    """Verify exported fields and diagnostics for one coupled loading history."""
+    axis = 1 if mode == "I" else 0
+    parameters, limits = metadata["parameters"], metadata["diagnostics"]
+    require(parameters["mode"] == mode and parameters["law"] == law and not parameters["intact"],
+            "Incorrect seeded run configuration")
+    response = table(output / "response.csv")
+    check_residuals(response[1:], limits)
+    travel = response["travel_mm"]
+    require(travel[0] == 0 and np.all(np.diff(travel) > 0), "Accepted travel must increase from zero")
+    np.testing.assert_allclose(travel[-1], stroke, rtol=0, atol=1e-14)
+    top = np.column_stack((response["top_rx_n"], response["top_ry_n"]))
+    bottom = np.column_stack((response["bottom_rx_n"], response["bottom_ry_n"]))
+    np.testing.assert_allclose(response["reaction_n"], top[:, axis])
+    require(np.all(top[1:, axis] > 0), "Loaded grip reaction must be positive along the applied travel")
+    np.testing.assert_allclose(top + bottom, 0, atol=limits["reaction_balance_tolerance_n"])
+    with np.load(output / "fields.npz", allow_pickle=False) as fields:
+        x, y = fields["x_mm"], fields["y_mm"]
+        nodes = np.linspace(0, 1, n + 1)
+        np.testing.assert_allclose(x, nodes)
+        np.testing.assert_allclose(y, nodes)
+        np.testing.assert_allclose(fields["travel_mm"], travel)
+        u, damage = fields["displacement_mm"], fields["damage"]
+        require(u.shape == (len(travel), len(y), len(x), 2) and damage.shape == u.shape[:-1],
+                "The full square must have a two-component displacement at each damage node")
+        require(np.isfinite(u).all(), "In-plane displacements must be finite")
+        np.testing.assert_allclose(u[0], 0, atol=1e-12)
+        np.testing.assert_allclose(u[:, 0], 0, atol=1e-12)
+        np.testing.assert_allclose(u[:, -1, :, 1-axis], 0, atol=1e-12)
+        np.testing.assert_allclose(u[:, -1, :, axis], np.broadcast_to(travel[:, None], (len(travel), len(x))),
+                                   rtol=0, atol=1e-12)
+        # A horizontal half-edge seed, measured on the full square. The
+        # zero-load relaxation may raise d above its prescribed obstacle.
+        radius = np.hypot(np.maximum(x - 0.5, 0), y[:, None] - 0.5)
+        ratio = radius / parameters["ell_mm"]
+        obstacle = np.maximum(1 - ratio / 2, 0.)**2 if law == "AT1" else np.exp(-ratio)
+        np.testing.assert_allclose(fields["seed_damage"], obstacle)
+        require(np.min(damage[0] - obstacle) >= -1e-8, "Initial field violates the notch obstacle")
+        check_damage(damage)
+        advance = float(np.max(damage[-1] - damage[0]))
+        if law == "AT2":
+            require(advance > 1e-8, "AT2 loading must evolve damage beyond its relaxed seed state")
+
+        # x=0.25 mm is a mesh line. Interpolate each displacement profile
+        # independently of the exporter at the two gauge points.
+        for component, column in enumerate(("sliding_mm", "opening_mm")):
+            profile = u[:, :, n // 4, component]
+            gauge = [np.interp(.55, y, row) - np.interp(.45, y, row) for row in profile]
+            np.testing.assert_allclose(response[column], gauge, rtol=1e-10, atol=1e-12)
+    gauge = np.array([response["sliding_mm"][-1], response["opening_mm"][-1]])
+    require(gauge[axis] > abs(gauge[1-axis]), "Expected positive, mode-dominant motion across the seed")
+    return {"accepted_steps": len(response) - 1, "final_reaction_n": float(top[-1, axis]),
+            "opening_mm": float(gauge[1]), "sliding_mm": float(gauge[0]),
+            "max_damage_increase_from_relaxed_seed": advance}
+
+
+def check_inplane(output, mode):
+    """Compare both fracture laws with one matched, undamaged elastic plate."""
+    n, stroke = 16, 0.0002
+    arguments = ["--mode", mode, "--quick", "--n", str(n), "--steps", "2", "--stroke", str(stroke)]
+    intact_meta = run_example("inplane_fracture.py", output / "intact", arguments + ["--intact"])
+    require(intact_meta["parameters"]["intact"] and intact_meta["parameters"]["mode"] == mode,
+            "Control must disable phase evolution for the selected loading mode")
+    intact = table(output / "intact" / "response.csv")
+    with np.load(output / "intact" / "fields.npz", allow_pickle=False) as fields:
+        np.testing.assert_array_equal(fields["damage"], 0)
+    np.testing.assert_allclose(intact["travel_mm"][-1], stroke, rtol=0, atol=1e-14)
+    # Linear elasticity under proportional displacement control gives U = Fδ/2.
+    energy = 0.5 * intact["reaction_n"] * intact["travel_mm"]
+    np.testing.assert_allclose(intact["elastic_energy_nmm"], energy, rtol=1e-7, atol=1e-11)
+    np.testing.assert_allclose(intact["external_work_nmm"], energy, rtol=1e-7, atol=1e-11)
+    stiffness = intact["reaction_n"][-1] / stroke
+    np.testing.assert_allclose(intact["reaction_n"], stiffness * intact["travel_mm"], atol=1e-9)
+    # Bounds for a 1 x 1 mm plane-strain square of unit thickness. The affine
+    # grip field gives an upper energy bound. In tension, minimising over the
+    # lateral strain gives the free-lateral-contraction lower bound.
+    young, nu = 210000.0, 0.3
+    shear = young / (2 * (1 + nu))
+    if mode == "I":
+        lower = young / (1 - nu**2)
+        upper = young * (1 - nu) / ((1 + nu) * (1 - 2*nu))
+        require(lower * (1 - 1e-8) <= stiffness <= upper * (1 + 1e-8), "Intact tensile stiffness outside bounds")
+    else:
+        require(0 < stiffness <= shear * (1 + 1e-8), "Intact shear stiffness exceeds the affine bound")
+    control_force = float(intact["reaction_n"][-1])
+    summary = {"intact": {"accepted_steps": len(intact) - 1, "final_reaction_n": control_force,
+                          "stiffness_n_per_mm": float(stiffness)}}
+    for law in ("AT1", "AT2"):
+        directory = output / law.lower()
+        metadata = run_example("inplane_fracture.py", directory, arguments + ["--law", law])
+        case = check_seeded_plate(directory, mode, law, n, stroke, metadata)
+        require(0 < case["final_reaction_n"] < control_force,
+                f"Mode {mode} {law} seed should reduce the grip reaction")
+        summary[law] = case
+    return summary
+
+
 def check_homogeneous_shear():
     # Import only in the Firedrake integration process; light CI stays independent.
     sys.path.insert(0, str(ROOT))
@@ -214,6 +311,8 @@ def main(argv=None):
     check_homogeneous_shear()
     summary["homogeneous_shear"] = "AT1 threshold and AT2 early damage checks passed"
     summary["hydraulic_rollback"] = check_hydraulic_rollback()
+    for mode in ("I", "II"):
+        summary["mode_" + mode] = check_inplane(output / ("mode_" + mode), mode)
     (output / "summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2, allow_nan=False))
 

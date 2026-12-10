@@ -12,6 +12,7 @@ material law.
 | Hydrostatic foam point | Elastic loading, cap hardening and unloading to zero pressure with permanent compaction | Calibration against material data for a named application |
 | 2D foam | Free-degree-of-freedom equilibrium, opposing platen reactions and the analytical pre-yield plane-strain force | Mesh/load-step study and calibration; a different law for tensile–compressive asymmetry or fracture |
 | Dry phase field | Short AT1 and AT2 CI solves with bounded damage, coupled residual and reaction checks, plus a homogeneous material reference | Full propagation histories, mesh/load-step convergence and independent benchmark comparison |
+| In-plane Modes I and II | Separate opening and sliding load cases, tensile energy checks, seeded and intact CI cases | Mesh and load-step convergence of peak reaction, extent and path |
 | Poroelastic phase field | Short CI solve with global Biot fluid balance and a forced retry compared with two independent half steps | Full propagation history, independent poroelastic benchmark, mesh/time-step study and physical validation |
 
 ## Executed Firedrake smoke checks
@@ -65,7 +66,8 @@ discovered tests with Python 3.13.3, NumPy 2.4.4 and SciPy 1.17.1. The three
 foam tests that assemble and solve a global finite-element system were left
 for CI. A separate hydrostatic material-point CLI run produced a readable PNG
 and 112 CSV rows, returned to zero pressure on unloading and matched the CSV
-hash in its manifest. The modified branch still needs a native Firedrake run.
+hash in its manifest. The subsequent PR #2 runs passed all 28 lightweight
+tests and the existing shear and hydraulic Firedrake cases. [PR #2 checks](https://github.com/AlkaiosX/fracture-mechanics-lab/pull/2/checks)
 
 ```sh
 python -m unittest discover -s tests -v
@@ -111,6 +113,59 @@ where `Delta` is the downward platen travel, `H` the height, `W` the width and
 elastic response, dimensions and reaction sign. After yielding, require a
 small residual on unconstrained degrees of freedom and balance of the two
 platen reactions before committing plastic history.
+
+### In-plane opening and sliding
+
+The full 1 × 1 mm plate has a horizontal starter of length 0.5 mm at
+mid-height. The lower edge is fixed in both directions. The upper edge has
+prescribed displacement `(0, δ)` for Mode I and `(δ, 0)` for Mode II. Both
+vertical sides are traction-free. The thickness is 1 mm, so summing the
+loaded edge's nodal reactions gives force in N. The full-domain discretisation
+allows the damage band to turn under in-plane shear.
+
+The material has E = 210,000 MPa, ν = 0.3 and Gc = 2.7 N/mm. At distance
+`r` from the starter segment the initial damage obstacle is
+`exp(−r/ℓ)` for AT2 and `max(0, 1−r/(2ℓ))²` for AT1.
+The default mesh uses 64 × 64 bilinear quadrilaterals, with ℓ = 0.04 mm
+and an element edge of 0.015625 mm. At zero load the
+solver relaxes damage with that profile as a lower bound. Subsequent steps
+use the last accepted field as the lower bound. The hybrid law uses tensile
+principal strains to drive damage and degrades the full elastic stress in
+equilibrium. The geometry and material are based on the single-edge-notched
+examples in §§5.1–5.2 of Miehe et al. The diffuse starter, hybrid stress law,
+regularisation length and loading increments affect comparisons with their
+published forces and paths. [Miehe et al., Figs. 6–10](https://doi.org/10.1016/j.cma.2010.04.011)
+
+| Verification question | Evidence and scope |
+|---|---|
+| What motion is measured? | At x = 0.25 mm, subtract the displacement at y = 0.45 mm from that at y = 0.55 mm. The vertical difference measures opening over this gauge and the horizontal difference measures sliding. Both include deformation of the material within the gauge. |
+| Does the intact plate respond elastically? | The native tests compare force, energy and work in matched damage-disabled plates. In Mode I the admissible intact stiffness lies between `E/(1−ν²)` and `λ+2μ`, each multiplied by thickness × width / height. In Mode II affine shear gives the upper bound `μ × thickness × width / height`. The clamps and free sides generally make the actual strain nonuniform. |
+| Does the damage law distinguish loading states? | Homogeneous strain checks exercise the tensile driving energy. Integrating each law's analytical straight-crack profile against its fracture density recovers Gc per unit area. The native solver checks damage bounds and irreversibility at accepted states. A full unload/reload benchmark is open. |
+| Do the accepted fields satisfy both equations? | Recompute equilibrium and the projected damage residual at the final displacement and damage. Check the horizontal and vertical grip reactions against their opposing reactions. Stored energies and trapezoidal work are diagnostics for the seeded hybrid problem. |
+| How should propagation be compared? | Use the full damage field and the furthest x reached by its seed-connected component at d ≥ 0.8. This coordinate measures projected reach. Measure changes from the relaxed zero-load field. For a converged peak or path, vary mesh and load increments separately at fixed ℓ. |
+| Can the runs be repeated? | Each run exports its physical grid, displacement, damage, accepted grip travel, reactions, solver diagnostics and software provenance. The two-step quick case checks the implementation at small load. Comparison with an independently measured crack path remains open. |
+
+#### Histories shown in the README
+
+The four plotted histories use 48 × 48 quadrilaterals, ℓ = 0.04 mm and 36
+equal grip increments. Each contains the unloaded state and all 36 accepted
+increments. The table gives the largest sampled reaction and the travel at
+that sample. Mesh and step refinement would be needed to estimate a converged
+peak or crack path. [Figure run and numerical exports](https://github.com/AlkaiosX/fracture-mechanics-lab/actions/runs/48532949995)
+
+| Loading | Law | Highest sampled reaction (N) | Grip travel at that sample (µm) | Final travel (µm) |
+|---|---|---:|---:|---:|
+| Mode I | AT1 | 624.3 | 4.75 | 9 |
+| Mode I | AT2 | 596.0 | 4.00 | 9 |
+| Mode II | AT1 | 491.6 | 11.0 | 18 |
+| Mode II | AT2 | 476.4 | 12.5 | 18 |
+
+With the default limit of 160 staggered iterations, the four attempts on
+this grid exhausted the step-bisection allowance near crack growth. The
+gallery run raised the limit to 1,200 and retained the same acceptance
+tolerances. Its most demanding increment used 841 iterations. The metadata
+records the limit and the CSV gives the count for each accepted increment.
+[Initial attempts](https://github.com/AlkaiosX/fracture-mechanics-lab/actions/runs/48532171650)
 
 ### Phase-field checks
 

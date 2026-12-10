@@ -1,0 +1,17 @@
+\usepackage{tikz}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+
+\definecolor{ink}{HTML}{1E303F}
+\definecolor{grip}{HTML}{235F84}
+\definecolor{seam}{HTML}{CE9457}
+\definecolor{arm}{HTML}{F7F9F9}
+\definecolor{construction}{HTML}{54666F}
+
+\tikzset{
+    every picture/.append style={text=ink, line cap=round, line join=round},
+    extension/.style={construction!65, thin},
+    dimension/.style={<->, >=stealth, construction, thin},
+    leader/.style={construction, thin},
+    labeltext/.style={font=\small, inner sep=1.5pt},
+    gripmark/.style={draw=grip, fill=white, line width=0.85pt}}

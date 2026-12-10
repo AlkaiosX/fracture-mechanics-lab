@@ -1,0 +1,71 @@
+% Title: Mode III anti-plane shear of a slit strip
+% Description: A strip of length 3 and height 1.2 has a traction-free slit of length 0.55 centred on its left edge. The upper left grip moves towards the viewer and the lower left grip moves away by the same amount. The shaded horizontal band indicates the weaker material seam. Lengths are in normalised units.
+\documentclass[11pt]{article}
+\usepackage[paperwidth=148mm,paperheight=67mm,margin=4mm,noheadfoot]{geometry}
+\input{loading-style.tex}
+
+\begin{document}
+\begin{tikzpicture}[x=3cm,y=3cm]
+
+  % All coordinates within the specimen use the same normalised length unit.
+  \def\striplen{3.0}
+  \def\halfh{0.6}
+  \def\slitlen{0.55}
+  \path[use as bounding box] (-1.13,-0.91) rectangle (3.45,1.00);
+
+  \node[anchor=base west,inner sep=0pt,font=\Large\bfseries]
+       at (-1.11,0.84) {Mode III};
+  \node[anchor=base west,inner sep=0pt,font=\large\itshape]
+       at (-0.23,0.84) {Anti-plane shear};
+  \node[anchor=base east,inner sep=0pt,font=\footnotesize,text=construction]
+       at (3.43,0.84) {Normalised lengths};
+  \draw[extension] (-1.11,0.75) -- (3.43,0.75);
+
+  % A diffuse band indicates the lower-toughness seam along the mid-plane.
+  \fill[arm] (0,-\halfh) rectangle (\striplen,\halfh);
+  \shade[top color=arm,bottom color=arm,middle color=seam!75]
+        (0,-0.105) rectangle (\striplen,0.105);
+  \draw[ink,line width=0.85pt] (0,-\halfh) rectangle (\striplen,\halfh);
+
+  % Opposing left grips and the pre-existing traction-free slit.
+  \draw[grip,line width=2pt] (0,0.025) -- (0,\halfh);
+  \draw[grip,line width=2pt] (0,-0.025) -- (0,-\halfh);
+  \draw[white,line width=3pt,line cap=butt] (-0.014,0) -- (\slitlen,0);
+  \draw[ink,line width=0.9pt,line cap=butt] (-0.014,0) -- (\slitlen,0);
+
+  % Measured slit length, specimen height, and full strip length.
+  \foreach \x in {0,\slitlen}
+    \draw[extension] (\x,0.026) -- (\x,0.21);
+  \draw[dimension] (0,0.16) -- (\slitlen,0.16)
+    node[midway,above=1pt,labeltext] {$a_0=0.55$};
+  \foreach \y in {-\halfh,\halfh}
+    \draw[extension] (3.025,\y) -- (3.25,\y);
+  \draw[dimension] (3.18,-\halfh) -- (3.18,\halfh)
+    node[midway,above=1pt,sloped,labeltext] {$H=1.2$};
+  \foreach \x in {0,\striplen}
+    \draw[extension] (\x,-0.625) -- (\x,-0.85);
+  \draw[dimension] (0,-0.79) -- (\striplen,-0.79)
+    node[midway,fill=white,inner xsep=4pt,font=\small] {$L=3.0$};
+
+  % Opaque circle-dot and circle-cross marks show motion out of and into the page.
+  \foreach \y in {-0.33,0.33} {
+    \draw[grip!65,thin] (-0.19,\y) -- (0,\y);
+    \draw[gripmark] (0,\y) circle[radius=3.5pt];
+  }
+  \fill[grip] (0,0.33) circle[radius=1.13pt];
+  \begin{scope}[shift={(0,-0.33)}]
+    \draw[grip,line width=0.85pt] (-1.5pt,-1.5pt) -- (1.5pt,1.5pt)
+                                  (-1.5pt,1.5pt) -- (1.5pt,-1.5pt);
+  \end{scope}
+  \node[anchor=east,align=right,inner sep=0pt,text=grip]
+      at (-0.24,0.33) {$u_z=+\Delta/2$\\[-1pt]{\footnotesize towards viewer}};
+  \node[anchor=east,align=right,inner sep=0pt,text=grip]
+      at (-0.24,-0.33) {$u_z=-\Delta/2$\\[-1pt]{\footnotesize away from viewer}};
+
+  % Direct labels distinguish the existing slit from the weakened material.
+  \draw[leader] (1.71,0.03) -- (1.88,0.33) -- (2.01,0.33);
+  \node[labeltext,anchor=west] at (2.01,0.33) {Weaker seam};
+  \draw[leader] (0.32,-0.015) -- (0.55,-0.34) -- (0.74,-0.34);
+  \node[labeltext,anchor=west] at (0.74,-0.34) {Traction-free slit};
+\end{tikzpicture}
+\end{document}

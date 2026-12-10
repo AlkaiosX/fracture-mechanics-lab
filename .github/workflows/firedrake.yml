@@ -36,7 +36,7 @@ jobs:
           docker pull "$FIREDRAKE_IMAGE"
           docker image inspect "$FIREDRAKE_IMAGE" > artifacts/firedrake-image.json
           printf '%s\n' "$FIREDRAKE_IMAGE" > artifacts/firedrake-image-digest.txt
-      - name: Solve the shear and poroelastic smoke cases
+      - name: Solve opening, shear and poroelastic smoke cases
         shell: bash
         run: |
           docker run --rm --user 0:0 --entrypoint /bin/bash \
